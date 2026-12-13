@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="STASHWISE_TOGGLE" header="STASHWISE" category="ADDONS">
+		Stashwise.ToggleWindow()
+	</Binding>
+</Bindings>

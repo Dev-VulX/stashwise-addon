@@ -1,0 +1,37 @@
+name: Package add-on
+# Every push to main builds Stashwise.zip with the Stashwise folder at the top,
+# so people can unzip it straight into Interface\AddOns, and attaches it to a release.
+on:
+  push:
+    branches: [main]
+    paths: ['Stashwise/**', '.github/workflows/release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the zip
+        run: |
+          VERSION=$(grep -m1 '^## Version:' Stashwise/Stashwise.toc | sed 's/## Version: *//' | tr -d '\r')
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          zip -qr Stashwise.zip Stashwise -x '*.DS_Store'
+          # WowUp picks the zip whose name ends in the game version, so Forever gets its own copy.
+          # WowUp also shows the file name as the version, so the version goes in the name or it never sees updates.
+          cp Stashwise.zip "Stashwise-$VERSION-forever.zip"
+          unzip -l Stashwise.zip | head -5
+          # release.json (BigWigs packager format) tells WowUp and the WowUp Hub which zip is for which game
+          printf '{"releases":[{"name":"Stashwise","version":"%s","filename":"Stashwise-%s-forever.zip","nolib":false,"metadata":[{"flavor":"forever","interface":16001}]}]}\n' "$VERSION" "$VERSION" > release.json
+          cat release.json
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" Stashwise.zip "Stashwise-$VERSION-forever.zip" release.json --clobber
+          else
+            gh release create "$TAG" Stashwise.zip "Stashwise-$VERSION-forever.zip" release.json --title "Stashwise $VERSION" --notes "Unzip straight into World of Warcraft\\_forever_\\Interface\\AddOns." --latest
+          fi

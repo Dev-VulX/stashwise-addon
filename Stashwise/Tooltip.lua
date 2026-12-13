@@ -1,0 +1,62 @@
+-- Stashwise: who-has-how-many lines on Blizzard's own item tooltips.
+local _, ns = ...
+
+local function AddLines(tooltip, itemID)
+    if not ns.db or not ns.db.settings.tooltip or not itemID then return end
+    local holders = ns:Holders(itemID, true)
+    if #holders == 0 then return end
+    local me = ns.db.chars[ns.meKey or ""]
+    local myRealm = me and me.realm
+    local total, shown = 0, 0
+    tooltip:AddLine(" ")
+    for _, h in ipairs(holders) do
+        local c = ns.db.chars[h.key]
+        if not ns.db.settings.tooltipThisRealm or not myRealm or (c and c.realm == myRealm) then
+            total = total + h.total
+            shown = shown + 1
+            if shown <= 10 then
+                tooltip:AddDoubleLine(ns:CharLabel(h.key) .. ": |cffffffff" .. h.total .. "|r",
+                    "|cffaaaaaa" .. ns:HolderText(h) .. "|r")
+            end
+        end
+    end
+    if shown > 10 then tooltip:AddLine("|cffaaaaaa... and " .. (shown - 10) .. " more|r") end
+    if shown > 1 then
+        tooltip:AddDoubleLine("|cff7fb8ffStashwise total|r", "|cffffffff" .. total .. "|r")
+    end
+    if ns.db.protected[itemID] then
+        tooltip:AddLine("|cff7fb8ffKept by Stashwise|r |cffaaaaaa(warned before selling)|r")
+    end
+    tooltip:Show()
+end
+
+local function SafeAdd(tooltip, itemID)
+    local ok, err = pcall(AddLines, tooltip, itemID)
+    if not ok and not ns.tooltipErrorLogged then
+        ns.tooltipErrorLogged = true
+        ns:Error("tooltip", "%s", tostring(err))
+    end
+end
+
+ns:WhenReady(function()
+    if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
+        TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
+            if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip then return end
+            local id = data and data.id
+            if type(id) == "number" then SafeAdd(tooltip, id) end
+        end)
+        ns.tooltipHook = "TooltipDataProcessor"
+    elseif GameTooltip and GameTooltip.HookScript then
+        local function onItem(tt)
+            local _, link = tt:GetItem()
+            SafeAdd(tt, ns.ItemIDFromLink(link))
+        end
+        GameTooltip:HookScript("OnTooltipSetItem", onItem)
+        if ItemRefTooltip then ItemRefTooltip:HookScript("OnTooltipSetItem", onItem) end
+        ns.tooltipHook = "OnTooltipSetItem"
+    else
+        ns.tooltipHook = nil
+        ns:Warn("tooltip", "No way to add tooltip lines in this client.")
+    end
+    if ns.tooltipHook then ns:Debug("tooltip", "Tooltip counts attached via %s.", ns.tooltipHook) end
+end)

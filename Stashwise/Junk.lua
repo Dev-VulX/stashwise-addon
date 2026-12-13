@@ -1,0 +1,94 @@
+-- Stashwise: junk guard. The game's own Sell All Junk button sells every
+-- grey item. Add-ons can't change what it sells, so when you open a vendor
+-- Stashwise warns you about grey items you have chosen to keep, or that one
+-- of your characters' quests needs, before you press it.
+local _, ns = ...
+
+function ns:ToggleProtected(itemID)
+    if not itemID then return end
+    if self.db.protected[itemID] then
+        self.db.protected[itemID] = nil
+        self:Info("junk", "No longer keeping %s.", self:ItemName(itemID))
+    else
+        self.db.protected[itemID] = true
+        self:Info("junk", "Keeping %s (warned before selling).", self:ItemName(itemID))
+    end
+    self:Changed("protected")
+end
+
+local function QuestItemSet()
+    local set = {}
+    for _, c in pairs(ns.db.chars) do
+        for _, need in ipairs(c.quests or {}) do
+            local id = need.itemID or ns:FindItemIDByName(need.name)
+            if id then set[id] = true end
+        end
+    end
+    return set
+end
+
+function ns:KeptGreysInBags()
+    local out, seen = {}, {}
+    if not (C_Container and C_Container.GetContainerItemInfo) then return out end
+    local quests = QuestItemSet()
+    for _, bag in ipairs(ns.BagIDs()) do
+        local n = C_Container.GetContainerNumSlots(bag) or 0
+        for slot = 1, n do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.itemID and info.quality == 0 and not seen[info.itemID] then
+                local why = (self.db.protected[info.itemID] and "kept") or (quests[info.itemID] and "quest")
+                if why then
+                    seen[info.itemID] = true
+                    out[#out + 1] = { id = info.itemID, link = info.hyperlink, why = why }
+                end
+            end
+        end
+    end
+    return out
+end
+
+local bar
+local function BuildBar(parent)
+    local f = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    f:SetHeight(44)
+    f:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", 0, -2)
+    f:SetPoint("TOPRIGHT", parent, "BOTTOMRIGHT", 0, -2)
+    if f.SetBackdrop then
+        f:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 12,
+            insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+        f:SetBackdropBorderColor(1, 0.4, 0.3, 1)
+    end
+    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.text:SetPoint("TOPLEFT", 10, -8)
+    f.text:SetPoint("RIGHT", -10, 0)
+    f.text:SetJustifyH("LEFT")
+    f.text:SetSpacing(2)
+    return f
+end
+
+ns:On("MERCHANT_SHOW", "junk", function()
+    if not ns.db.settings.junkGuard or not MerchantFrame then return end
+    C_Timer.After(0.2, function()
+        ns.Try("junk", function()
+            local list = ns:KeptGreysInBags()
+            if #list == 0 then
+                if bar then bar:Hide() end
+                return
+            end
+            bar = bar or BuildBar(MerchantFrame)
+            local names = {}
+            for i, e in ipairs(list) do
+                if i > 4 then names[#names + 1] = "..."; break end
+                names[#names + 1] = (e.link or ns:ItemName(e.id)) .. (e.why == "quest" and " (quest)" or "")
+            end
+            bar.text:SetText("|cffff7060Stashwise:|r Sell All Junk would also sell " .. table.concat(names, ", ")
+                .. ". Bank or move them first if you want to keep them.")
+            bar:SetHeight(bar.text:GetStringHeight() + 18)
+            bar:Show()
+            ns:Info("junk", "Warned about %d kept grey items at a vendor.", #list)
+        end)
+    end)
+end)
+
+ns:On("MERCHANT_CLOSED", "junk", function() if bar then bar:Hide() end end)
