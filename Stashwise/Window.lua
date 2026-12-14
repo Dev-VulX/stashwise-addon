@@ -489,16 +489,17 @@ end
 ---------------------------------------------------------------------------
 builders.upgrades = function(page)
     local intro = UI.Text(page, "GameFontHighlightSmall",
-        "Gear on one character that another could wear. Soulbound items only count for their owner.")
+        "Gear on one character that another could wear, and gear your characters can craft for each other. Soulbound items only count for their owner.")
     intro:SetPoint("TOPLEFT", 8, -8)
     local status = UI.Text(page, "GameFontDisableSmall")
     status:SetPoint("BOTTOMLEFT", 8, 4)
 
     local list = UI.List(page, 30, function(row)
         UI.ItemRowParts(row)
-        row.name:SetWidth(220)
-        row.mid:SetPoint("LEFT", 260, 0)
-        row.mid:SetPoint("RIGHT", -150, 0)
+        row.name:SetWidth(200)
+        row.mid:SetPoint("LEFT", 236, 0)
+        row.mid:SetPoint("RIGHT", -250, 0)
+        row.right:SetWidth(240)
         row:SetScript("OnClick", function(self)
             if self.item and IsShiftKeyDown() then UI.InsertLink(self.item.link) end
         end)
@@ -508,6 +509,13 @@ builders.upgrades = function(page)
         local when = u.now and "" or (" |cffff9060at level " .. u.minLevel .. "|r")
         row.mid:SetText(string.format("for %s |cffaaaaaa%s|r  ilvl |cff7fff7f%d|r vs %d%s",
             ns:CharLabel(u.wearer), u.slot, u.ilvl, u.oldLvl, when))
+        if u.crafted then
+            local maker = (u.makers[1] == u.wearer) and "they can make it" or (ns:CharLabel(u.makers[1], true) .. " can make it")
+            local mats = (u.canMake > 0) and "|cff7fff7fmaterials on hand|r"
+                or ("|cffff9060short " .. #u.short .. " " .. ns.Plural(#u.short, "material", "materials") .. "|r")
+            row.right:SetText("|cff7fb8ff" .. maker .. "|r  " .. mats)
+            return
+        end
         local who = (u.holder == u.wearer) and "their own " or (ns:CharLabel(u.holder) .. "'s ")
         row.right:SetText("in " .. who .. (ns.PLACE_LABEL[u.where] or u.where):lower())
     end)

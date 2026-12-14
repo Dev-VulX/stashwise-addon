@@ -122,8 +122,77 @@ function ns:FindUpgrades()
         local k = u.wearer .. ":" .. u.slot
         if not best[k] or u.ilvl > best[k].ilvl then best[k] = u end
     end
+    -- Gear your characters can craft (from the recipes Stashwise has read), when it beats
+    -- both what they wear and anything already in storage for that slot.
+    local crafted = {}
+    if self.RecipeIndex then
+        for _, r in pairs(self:RecipeIndex().byName) do
+            local pid = r.product
+            if pid then
+                local link = select(2, ns.GetItemInfo(pid))
+                local bindType = select(14, ns.GetItemInfo(pid))
+                for wearerKey, wearer in pairs(self.db.chars) do
+                    if wearer.classFile and wearer.equipped and link then
+                        -- bind-on-pickup crafts only help the character who makes them
+                        local makers = {}
+                        for key in pairs(r.knownBy) do
+                            if bindType ~= 1 or key == wearerKey then makers[#makers + 1] = key end
+                        end
+                        local ok, minLevel, equipLoc = ns.CanUse(wearer, link)
+                        if ok == nil then
+                            pendingLoad = pendingLoad + 1
+                            ns.RequestItem(pid)
+                        elseif ok and #makers > 0 and minLevel <= (wearer.level or 1) + soon then
+                            local ilvl = ItemLevel(link)
+                            local worstSlot, worstLvl
+                            for _, slot in ipairs(SLOTS[equipLoc]) do
+                                local cur = wearer.equipped[slot]
+                                local l = cur and ItemLevel(cur) or 0
+                                if not worstLvl or l < worstLvl then worstSlot, worstLvl = slot, l end
+                            end
+                            local slotName = SLOT_NAMES[worstSlot] or "?"
+                            local stored = best[wearerKey .. ":" .. slotName]
+                            if worstLvl and ilvl > worstLvl and not (stored and stored.ilvl >= ilvl) then
+                                table.sort(makers, function(a, b)
+                                    if (a == wearerKey) ~= (b == wearerKey) then return a == wearerKey end
+                                    return a < b
+                                end)
+                                -- how many could be made with everyone's materials, and what's short
+                                local canMake, short = nil, {}
+                                for rid, qty in pairs(r.reagents or {}) do
+                                    local have = self:Count(rid, false, true)
+                                    local k = math.floor(have / math.max(1, qty))
+                                    canMake = canMake and math.min(canMake, k) or k
+                                    if have < qty then short[#short + 1] = { id = rid, n = qty - have } end
+                                end
+                                local u = {
+                                    wearer = wearerKey, crafted = true, makers = makers, prof = r.prof, recipe = r.name,
+                                    link = link, id = pid, ilvl = ilvl, oldLvl = worstLvl, slot = slotName,
+                                    minLevel = minLevel, now = minLevel <= (wearer.level or 1),
+                                    canMake = canMake or 0, short = short,
+                                }
+                                local names = {}
+                                for _, m in ipairs(makers) do
+                                    local mc = self.db.chars[m]
+                                    names[#names + 1] = mc and mc.name or m
+                                end
+                                local need = {}
+                                for _, sh in ipairs(short) do need[#need + 1] = sh.n .. " " .. self:ItemName(sh.id) end
+                                u.extraTip = string.format("Crafted: %s (%s), made by %s. %s", r.name, r.prof, table.concat(names, ", "),
+                                    #need > 0 and ("Still need " .. table.concat(need, ", ") .. ".")
+                                    or "Your characters have the materials between them.")
+                                local k = wearerKey .. ":" .. slotName
+                                if not crafted[k] or u.ilvl > crafted[k].ilvl then crafted[k] = u end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
     local list = {}
     for _, u in pairs(best) do list[#list + 1] = u end
+    for _, u in pairs(crafted) do list[#list + 1] = u end
     table.sort(list, function(a, b)
         if a.now ~= b.now then return a.now end
         if a.wearer ~= b.wearer then return a.wearer < b.wearer end
