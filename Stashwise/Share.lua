@@ -55,7 +55,8 @@ local queue, sending = {}, false
 
 local function RawSend(msg, target)
     if not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then return false, "no add-on messages" end
-    local ok, res = pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, "WHISPER", target)
+    local channel = (target == "GUILD") and "GUILD" or "WHISPER"
+    local ok, res = pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, channel, channel == "WHISPER" and target or nil)
     if not ok then return false, tostring(res) end
     local R = Enum and Enum.SendAddonMessageResult
     if type(res) == "number" and R then
@@ -553,8 +554,72 @@ local function OnData(sender, acc, p, msg)
     ns:Changed("share")
 end
 
+---------------------------------------------------------------------------
+-- Who's around with Stashwise (so nobody has to type a name)
+--   AV  "I run Stashwise" (to the guild, and to online friends)
+--   AR  the reply, so both sides know about each other
+---------------------------------------------------------------------------
+S.available = {}   -- short name -> { label, acc, t, how }
+local lastAnnounce, replied = 0, {}
+
+local function NoteAvailable(sender, acc, label, how)
+    local name = Short(sender)
+    if not name or name == Short(UnitName("player")) then return end
+    S.available[name] = { label = label ~= "" and label or name, acc = acc, t = time(), how = how }
+    ns:Changed("share")
+end
+
+function ns:Announce()
+    local acc, label = MyAccount()
+    local msg = "AV:" .. acc .. ":" .. Clean(label)
+    lastAnnounce = time()
+    if IsInGuild and IsInGuild() then Send(msg, "GUILD") end
+    local n = 0
+    local guild = {}
+    if IsInGuild and IsInGuild() and GetNumGuildMembers and GetGuildRosterInfo then
+        for i = 1, (GetNumGuildMembers() or 0) do
+            local name = GetGuildRosterInfo(i)
+            if name then guild[Short(name):lower()] = true end
+        end
+    end
+    for low, name in pairs(OnlineNames()) do
+        if not guild[low] and n < 20 then n = n + 1; Send(msg, name) end
+    end
+end
+
+-- People online with Stashwise you're not sharing with yet, newest first.
+function ns:AvailableToShare()
+    local out, on = {}, OnlineNames()
+    local partnerNames = {}
+    for _, p in pairs(self:Partners()) do
+        for n in pairs(p.names or {}) do partnerNames[n:lower()] = true end
+    end
+    for name, a in pairs(S.available) do
+        local low = name:lower()
+        if not on[low] and time() - a.t > 120 then
+            S.available[name] = nil                    -- logged off
+        elseif not partnerNames[low] and not (a.acc and self.db.partners[a.acc]) then
+            out[#out + 1] = { name = name, label = a.label, how = a.how }
+        end
+    end
+    table.sort(out, function(a, b) return a.name < b.name end)
+    return out
+end
+
 ns:On("CHAT_MSG_ADDON", "share", function(_, prefix, msg, channel, sender)
-    if prefix ~= PREFIX or channel ~= "WHISPER" or type(msg) ~= "string" then return end
+    if prefix ~= PREFIX or type(msg) ~= "string" then return end
+    if msg:sub(1, 3) == "AV:" or msg:sub(1, 3) == "AR:" then
+        local acc, label = msg:match("^A.:([^:]*):?(.*)$")
+        NoteAvailable(sender, acc, label or "", channel == "GUILD" and "guild" or "friend")
+        local s = Short(sender)
+        if msg:sub(1, 2) == "AV" and s and (not replied[s] or time() - replied[s] > 60) then
+            replied[s] = time()
+            local myAcc, myLabel = MyAccount()
+            Send("AR:" .. myAcc .. ":" .. Clean(myLabel), s)
+        end
+        return
+    end
+    if channel ~= "WHISPER" then return end
     S.recv = S.recv + 1
     local cmd = msg:sub(1, 2)
     if cmd == "PQ" or cmd == "PA" or cmd == "PN" then
@@ -597,6 +662,7 @@ ns:On("PLAYER_ENTERING_WORLD", "share", function(_, isLogin, isReload)
     if not (isLogin or isReload) then return end
     if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
     C_Timer.After(12, function() ns.Try("share", SyncAll) end)
+    C_Timer.After(20, function() ns.Try("share", ns.Announce, ns) end)
 end)
 
 -- Partners coming online later
@@ -610,6 +676,7 @@ for _, ev in ipairs({ "GUILD_ROSTER_UPDATE", "FRIENDLIST_UPDATE", "BN_FRIEND_INF
 end
 ns:WhenReady(function()
     C_Timer.NewTicker(90, function()
+        if time() - lastAnnounce >= 300 then ns.Try("share", ns.Announce, ns) end
         if next(ns:Partners()) == nil then return end
         if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
         for acc, p in pairs(ns:Partners()) do

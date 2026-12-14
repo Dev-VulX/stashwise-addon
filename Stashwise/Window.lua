@@ -440,34 +440,14 @@ builders.sharing = function(page)
         "Share with another player who runs Stashwise. You'll each see the other's bags, bank and mail on tooltips, in searches,\nquest pop-ups and crafting counts, and you can ask each other for items. Both of you have to agree.")
     intro:SetPoint("TOPLEFT", 8, -6)
 
-    local lbl = UI.Text(page, "GameFontNormal", "Character they're on now:")
-    lbl:SetPoint("TOPLEFT", 10, -48)
-    local box = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
-    box:SetSize(150, 22)
-    box:SetAutoFocus(false)
-    box:SetPoint("LEFT", lbl, "RIGHT", 12, 0)
-    local status = UI.Text(page, "GameFontHighlightSmall")
-    local share = UI.Button(page, "Ask to share", 110, 22, function()
-        local ok, err = ns:RequestShare(box:GetText())
-        if ok then
-            status:SetText("|cff7fff7fAsked. They'll get a pop-up to say yes.|r")
-            box:SetText(""); box:ClearFocus()
-        else
-            status:SetText("|cffff6060" .. err .. "|r")
-        end
-    end)
-    share:SetPoint("LEFT", box, "RIGHT", 8, 0)
-    box:SetScript("OnEnterPressed", function() share:Click() end)
-    box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    status:SetPoint("LEFT", share, "RIGHT", 10, 0)
-
-    local meLbl = UI.Text(page, "GameFontNormal", "Your name for them:")
-    meLbl:SetPoint("TOPLEFT", 10, -76)
+    -- Your name, top right
     local meBox = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
-    meBox:SetSize(110, 22)
+    meBox:SetSize(110, 20)
     meBox:SetAutoFocus(false)
     meBox:SetMaxLetters(20)
-    meBox:SetPoint("LEFT", meLbl, "RIGHT", 12, 0)
+    meBox:SetPoint("TOPRIGHT", -12, -44)
+    local meLbl = UI.Text(page, "GameFontNormalSmall", "They'll see you as")
+    meLbl:SetPoint("RIGHT", meBox, "LEFT", -10, 0)
     local function SaveName(self)
         local v = (self:GetText() or ""):gsub("[:;,|]", ""):gsub("^%s+", ""):gsub("%s+$", "")
         if v ~= "" then ns.db.shareLabel = v end
@@ -476,11 +456,67 @@ builders.sharing = function(page)
     meBox:SetScript("OnEnterPressed", SaveName)
     meBox:SetScript("OnEditFocusLost", SaveName)
     meBox:SetScript("OnEscapePressed", function(self) self:SetText(ns.db.shareLabel or ""); self:ClearFocus() end)
-    local nameLbl = UI.Text(page, "GameFontDisableSmall")
-    nameLbl:SetPoint("LEFT", meBox, "RIGHT", 10, 0)
+    meBox:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Your name for the people you share with", 1, 1, 1)
+        GameTooltip:AddLine("Shown on their tooltips, like \"Dave's characters\". Press Enter to save.", 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    meBox:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    -- Online now with Stashwise: one click to share
+    local avHead = UI.Text(page, "GameFontNormal", "Online now with Stashwise")
+    avHead:SetPoint("TOPLEFT", 10, -46)
+    local status = UI.Text(page, "GameFontHighlightSmall")
+    status:SetPoint("TOPLEFT", 10, -168)
+    local function Ask(name)
+        local ok, err = ns:RequestShare(name)
+        status:SetText(ok and ("|cff7fff7fAsked " .. name .. ". They'll get a pop-up to say yes.|r") or ("|cffff6060" .. err .. "|r"))
+        return ok
+    end
+    local avail = UI.List(page, 24, function(row)
+        row.name = UI.Text(row, "GameFontHighlight")
+        row.name:SetPoint("LEFT", 8, 0)
+        row.info = UI.Text(row, "GameFontDisableSmall")
+        row.info:SetPoint("LEFT", 200, 0)
+        row.share = UI.Button(row, "Share", 80, 20, function(self)
+            if row.item and row.item.name and Ask(row.item.name) then self:SetText("Asked"); self:Disable() end
+        end)
+        row.share:SetPoint("RIGHT", -6, 0)
+    end, function(row, it)
+        if it.empty then
+            row.name:SetText("|cffaaaaaa" .. it.text .. "|r"); row.info:SetText(""); row.share:Hide()
+            return
+        end
+        row.name:SetText("|cffffd100" .. it.name .. "|r")
+        row.info:SetText((it.label ~= it.name and (it.label .. "  ·  ") or "") .. (it.how == "guild" and "guildmate" or "friend"))
+        row.share:Show(); row.share:Enable(); row.share:SetText("Share")
+    end)
+    avail:SetPoint("TOPLEFT", 4, -64)
+    avail:SetPoint("RIGHT", -4, 0)
+    avail:SetHeight(24 * 3 + 2)
+
+    -- Fallback: someone who isn't in your guild or friends list
+    local lbl = UI.Text(page, "GameFontDisableSmall", "Not listed? Type the character they're on:")
+    lbl:SetPoint("TOPLEFT", 10, -150)
+    local box = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
+    box:SetSize(140, 20)
+    box:SetAutoFocus(false)
+    box:SetPoint("LEFT", lbl, "RIGHT", 12, 0)
+    local share = UI.Button(page, "Ask to share", 100, 20, function()
+        if Ask(box:GetText()) then box:SetText(""); box:ClearFocus() end
+    end)
+    share:SetPoint("LEFT", box, "RIGHT", 6, 0)
+    box:SetScript("OnEnterPressed", function() share:Click() end)
+    box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    local find = UI.Button(page, "Look again", 90, 20, function()
+        ns:Announce()
+        status:SetText("|cffaaaaaaLooking... anyone online with Stashwise shows up in a few seconds.|r")
+    end)
+    find:SetPoint("LEFT", share, "RIGHT", 6, 0)
 
     local head = UI.Text(page, "GameFontNormal", "Sharing with")
-    head:SetPoint("TOPLEFT", 10, -100)
+    head:SetPoint("TOPLEFT", 10, -184)
 
     local stopArmed = {}
     local list = UI.List(page, 26, function(row)
@@ -524,23 +560,23 @@ builders.sharing = function(page)
             ns.CountKeys(p.chars or {}), ns.Plural(ns.CountKeys(p.chars or {}), "character", "characters"),
             p.lastSync and ("synced " .. ns.Ago(time() - p.lastSync) .. " ago") or "|cffaaaaaanot synced yet|r"))
     end)
-    list:SetPoint("TOPLEFT", 4, -118)
+    list:SetPoint("TOPLEFT", 4, -202)
     list:SetPoint("RIGHT", -4, 0)
-    list:SetHeight(26 * 3 + 4)
+    list:SetHeight(26 * 2 + 2)
 
     local count = UI.Check(page, "Count their items in quest pop-ups and crafting",
         function() return ns.db.settings.shareCount ~= false end,
         function(v) ns.db.settings.shareCount = v; ns:Changed("share") end,
         "Their items are marked with their name, so you know to ask them.")
-    count:SetPoint("TOPLEFT", 10, -206)
+    count:SetPoint("TOPLEFT", 10, -262)
     local asks = UI.Check(page, "Let them ask me for items",
         function() return ns.db.settings.shareAsks ~= false end,
         function(v) ns.db.settings.shareAsks = v end,
         "When they press Ask, you get a pop-up saying what they need and where you have it.")
-    asks:SetPoint("TOPLEFT", 10, -232)
+    asks:SetPoint("TOPLEFT", 390, -262)
 
     local reqHead = UI.Text(page, "GameFontNormal", "Requests you've received")
-    reqHead:SetPoint("TOPLEFT", 10, -266)
+    reqHead:SetPoint("TOPLEFT", 10, -298)
     local clear = UI.Button(page, "Clear", 70, 20, function()
         wipe(ns.db.asksIn); page:Refresh()
     end)
@@ -562,16 +598,18 @@ builders.sharing = function(page)
             UI.QualityName(it.id), (it.why and it.why ~= "") and (" for " .. it.why) or "", mine))
         row.right:SetText("|cffaaaaaa" .. ns.Ago(time() - (it.t or time())) .. " ago|r")
     end)
-    reqs:SetPoint("TOPLEFT", 4, -286)
+    reqs:SetPoint("TOPLEFT", 4, -316)
     reqs:SetPoint("BOTTOMRIGHT", -4, 4)
 
     function page:Refresh()
         if not meBox:HasFocus() then meBox:SetText(ns.db.shareLabel or "") end
-        nameLbl:SetText("Shared: bags, bank, mail, gear worn, gold and level. Never your settings.")
+        local av = ns:AvailableToShare()
+        if #av == 0 then av[1] = { empty = true, text = "Nobody else yet. Guildmates and friends who run Stashwise show up here when they're online." } end
+        avail:SetItems(av)
         local items = {}
         for acc, p in pairs(ns:Partners()) do items[#items + 1] = { acc = acc, p = p } end
         table.sort(items, function(a, b) return (a.p.label or "") < (b.p.label or "") end)
-        if #items == 0 then items[1] = { empty = true, text = "Nobody yet. Type the character they're playing and press Ask to share." } end
+        if #items == 0 then items[1] = { empty = true, text = "Nobody yet. Press Share next to someone above." } end
         list:SetItems(items)
         count:Refresh(); asks:Refresh()
         local r = {}

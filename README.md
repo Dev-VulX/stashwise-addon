@@ -30,7 +30,7 @@ Log in once and open the bank once. The game only lets add-ons read a bank while
   - **Quests:** quest items found on your characters, and what your other characters need from you.
   - **Upgrades:** gear on one character that another could wear, including items they can wear within a few levels. Soulbound items only count for their owner.
   - **Worth:** what each character's stored goods are worth and the most valuable stacks.
-  - **Sharing:** type the character your friend is playing and press **Ask to share**. Set the name they see you as, sync now, stop sharing, choose whether their items count in quests and crafting, and see the requests they've sent you.
+  - **Sharing:** guildmates and friends who are online with Stashwise are listed; press **Share** next to one. (Someone not in your guild or friends list? Type their character's name instead.) Set the name they see you as, sync now, stop sharing, choose whether their items count in quests and crafting, and see the requests they've sent you.
   - **Settings:** turn each feature on or off.
   - **Debug:** a self-test, a log, and a Copy report button.
 
