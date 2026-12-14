@@ -153,6 +153,22 @@ local function BuildPanel()
     local f = CreateFrame("Frame", "StashwiseCraftPanel", UIParent, "BackdropTemplate")
     f:SetSize(280, 420)
     f:SetFrameStrata("HIGH")
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local a = self.anchorFrame
+        if a and a:GetRight() and self:GetLeft() then
+            ns.db.craftPanelOffset = { x = math.floor(self:GetLeft() - a:GetRight() + 0.5),
+                y = math.floor(self:GetTop() - a:GetTop() + 0.5) }
+            self:ClearAllPoints()
+            self:SetPoint("TOPLEFT", a, "TOPRIGHT", ns.db.craftPanelOffset.x, ns.db.craftPanelOffset.y)
+            ns:Debug("craft", "Craft panel moved to %d, %d.", ns.db.craftPanelOffset.x, ns.db.craftPanelOffset.y)
+        end
+    end)
     if f.SetBackdrop then
         f:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
             edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 14,
@@ -160,7 +176,7 @@ local function BuildPanel()
         f:SetBackdropBorderColor(0.85, 0.7, 0.3, 1)
     end
     f.header = Font(f, "GameFontNormal", "TOPLEFT", 12, -10)
-    f.header:SetText("Stashwise  |cffaaaaaaall characters|r")
+    f.header:SetText("Stashwise  |cffaaaaaaall characters  (drag to move)|r")
     f.recipe = Font(f, "GameFontHighlight", "TOPLEFT", 12, -30)
     f.recipe:SetPoint("RIGHT", -12, 0)
     f.counts = Font(f, "GameFontHighlightSmall", "TOPLEFT", 12, -50)
@@ -379,7 +395,10 @@ local function Attach()
     panel = panel or BuildPanel()
     local f = a.Frame()
     panel:ClearAllPoints()
-    panel:SetPoint("TOPLEFT", f, "TOPRIGHT", 2, 0)
+    -- Default: clear of the profession window's side tabs. Drag it to move; the spot is remembered.
+    local off = ns.db.craftPanelOffset or { x = 44, y = 0 }
+    panel:SetPoint("TOPLEFT", f, "TOPRIGHT", off.x, off.y)
+    panel.anchorFrame = f
     if not f.stashwiseHooked then
         f.stashwiseHooked = true
         f:HookScript("OnHide", function() if panel then panel:Hide() end end)
