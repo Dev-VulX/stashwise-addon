@@ -8,19 +8,40 @@ local function AddLines(tooltip, itemID)
     local me = ns.db.chars[ns.meKey or ""]
     local myRealm = me and me.realm
     local total, shown = 0, 0
-    tooltip:AddLine(" ")
+    local mineLines, theirs = {}, {}
     for _, h in ipairs(holders) do
-        local c = ns.db.chars[h.key]
-        if not ns.db.settings.tooltipThisRealm or not myRealm or (c and c.realm == myRealm) then
+        local c, partner = ns:GetChar(h.key)
+        if partner then
+            local label = partner.label or "Friend"
+            theirs[label] = theirs[label] or {}
+            table.insert(theirs[label], h)
             total = total + h.total
+        elseif not ns.db.settings.tooltipThisRealm or not myRealm or (c and c.realm == myRealm) then
+            total = total + h.total
+            mineLines[#mineLines + 1] = h
+        end
+    end
+    if #mineLines == 0 and next(theirs) == nil then return end
+    tooltip:AddLine(" ")
+    for i, h in ipairs(mineLines) do
+        shown = shown + 1
+        if i <= 10 then
+            tooltip:AddDoubleLine(ns:CharLabel(h.key) .. ": |cffffffff" .. h.total .. "|r",
+                "|cffaaaaaa" .. ns:HolderText(h) .. "|r")
+        end
+    end
+    for label, list in pairs(theirs) do
+        tooltip:AddLine("|cff7fb8ff" .. label .. "'s characters|r")
+        for i, h in ipairs(list) do
             shown = shown + 1
-            if shown <= 10 then
-                tooltip:AddDoubleLine(ns:CharLabel(h.key) .. ": |cffffffff" .. h.total .. "|r",
+            if i <= 5 then
+                tooltip:AddDoubleLine("  " .. ns:CharLabel(h.key, true) .. ": |cffffffff" .. h.total .. "|r",
                     "|cffaaaaaa" .. ns:HolderText(h) .. "|r")
             end
         end
+        if #list > 5 then tooltip:AddLine("|cffaaaaaa  ... and " .. (#list - 5) .. " more|r") end
     end
-    if shown > 10 then tooltip:AddLine("|cffaaaaaa... and " .. (shown - 10) .. " more|r") end
+    if #mineLines > 10 then tooltip:AddLine("|cffaaaaaa... and " .. (#mineLines - 10) .. " more of yours|r") end
     if shown > 1 then
         tooltip:AddDoubleLine("|cff7fb8ffStashwise total|r", "|cffffffff" .. total .. "|r")
     end

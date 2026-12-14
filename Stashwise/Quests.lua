@@ -76,7 +76,7 @@ function ns:SourcesFor(need, forKey)
     if not itemID then return {}, 0 end
     need.itemID = itemID
     local list, total = {}, 0
-    for _, h in ipairs(self:Holders(itemID, false)) do
+    for _, h in ipairs(self:Holders(itemID, false, true)) do
         local n = h.total
         local entry = h
         if h.key == forKey then
@@ -196,9 +196,11 @@ local function SourceText(sources)
     local parts = {}
     for i, s in ipairs(sources) do
         if i > 3 then parts[#parts + 1] = "..."; break end
-        local who = (s.key == ns.meKey) and "your own" or (ns:CharLabel(s.key) .. "'s")
+        local _, partner = ns:GetChar(s.key)
+        local who = (s.key == ns.meKey) and "your own" or (ns:CharLabel(s.key, true) .. "'s")
         local place = (s.bank > 0 and "bank") or (s.mail > 0 and "mail") or "bags"
-        parts[#parts + 1] = string.format("%s %s (%d)", who, place, s.total)
+        parts[#parts + 1] = string.format("%s %s (%d)%s", who, place, s.total,
+            partner and (" |cff7fb8ff[" .. (partner.label or "friend") .. "]|r") or "")
     end
     return table.concat(parts, ", ")
 end

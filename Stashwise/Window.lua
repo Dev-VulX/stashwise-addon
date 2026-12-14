@@ -13,6 +13,7 @@ local PAGE_ORDER = {
     { key = "quests", label = "Quests" },
     { key = "upgrades", label = "Upgrades" },
     { key = "worth", label = "Worth" },
+    { key = "sharing", label = "Sharing" },
     { key = "settings", label = "Settings" },
     { key = "debug", label = "Debug" },
 }
@@ -46,6 +47,14 @@ builders.items = function(page)
             local c = ns.db.chars[key]
             out[#out + 1] = { text = ns:CharLabel(key) .. " |cffaaaaaa" .. (c.level or "?") .. "|r", value = key }
         end
+        ns:Index()
+        local pkeys = {}
+        for key in pairs(ns.partnerChars or {}) do pkeys[#pkeys + 1] = key end
+        table.sort(pkeys)
+        for _, key in ipairs(pkeys) do
+            local c = ns:GetChar(key)
+            out[#out + 1] = { text = ns:CharLabel(key) .. " |cffaaaaaa" .. (c.level or "?") .. "|r", value = key }
+        end
         return out
     end, function() return state.char end, function(v) state.char = v; page:Refresh() end)
     charDrop:SetPoint("LEFT", search, "RIGHT", 12, 0)
@@ -67,7 +76,9 @@ builders.items = function(page)
         UI.ItemRowParts(row)
         row.name:SetWidth(230)
         row.mid:SetPoint("LEFT", 270, 0)
-        row.mid:SetPoint("RIGHT", -60, 0)
+        row.mid:SetPoint("RIGHT", -104, 0)
+        row.ask = UI.AskButton(row)
+        row.ask:SetPoint("RIGHT", -52, 0)
         row:SetScript("OnClick", function(self, button)
             local it = self.item
             if not it then return end
@@ -90,6 +101,8 @@ builders.items = function(page)
             parts[#parts + 1] = ns:CharLabel(h.key) .. " |cffcccccc" .. h.n .. "|r"
         end
         row.mid:SetText(table.concat(parts, "   "))
+        local acc = ns:PartnerHolding(it.id)
+        row.ask:SetAsk(acc, it.id, 0, nil)
     end)
     list:SetPoint("TOPLEFT", 4, -34)
     list:SetPoint("BOTTOMRIGHT", -4, 22)
@@ -240,7 +253,11 @@ builders.quests = function(page)
         row.name:SetWordWrap(false)
         row.head = UI.Text(row, "GameFontNormal")
         row.head:SetPoint("LEFT", 6, 0)
+        row.ask = UI.AskButton(row)
+        row.ask:SetPoint("RIGHT", -6, 0)
     end, function(row, it)
+        row.name:SetPoint("RIGHT", it.askAcc and -56 or -8, 0)
+        row.ask:SetAsk(it.askAcc, it.id, it.askQty, it.askFor)
         if it.header then
             row.icon:Hide(); row.name:Hide(); row.right:SetText("")
             row.head:SetText(it.text); row.head:Show()
@@ -261,7 +278,12 @@ builders.quests = function(page)
         local matched = {}
         for _, m in ipairs(ns:MyQuestMatches()) do
             matched[m.need] = true
-            items[#items + 1] = { id = m.need.itemID, text = ns.NeedLine(m), tip = ns.NeedLine(m) }
+            local askAcc
+            local ownN = 0
+            for _, src in ipairs(m.sources) do if not ns.IsPartnerKey(src.key) then ownN = ownN + src.total end end
+            if ownN < (m.need.req - m.need.have) then askAcc = ns:PartnerHolding(m.need.itemID) end
+            items[#items + 1] = { id = m.need.itemID, text = ns.NeedLine(m), tip = ns.NeedLine(m),
+                askAcc = askAcc, askQty = math.max(0, m.need.req - m.need.have - ownN), askFor = m.need.title }
         end
         local farm = 0
         for _, need in ipairs(me.quests or {}) do
@@ -407,6 +429,155 @@ builders.worth = function(page)
         items[#items + 1] = { header = true, text = "Most valuable stacks  |cffaaaaaa(all characters: " .. ns.FormatMoney(total) .. ")|r" }
         for i = 1, math.min(40, #stacks) do items[#items + 1] = stacks[i] end
         list:SetItems(items)
+    end
+end
+
+---------------------------------------------------------------------------
+-- Sharing
+---------------------------------------------------------------------------
+builders.sharing = function(page)
+    local intro = UI.Text(page, "GameFontHighlightSmall",
+        "Share with another player who runs Stashwise. You'll each see the other's bags, bank and mail on tooltips, in searches,\nquest pop-ups and crafting counts, and you can ask each other for items. Both of you have to agree.")
+    intro:SetPoint("TOPLEFT", 8, -6)
+
+    local lbl = UI.Text(page, "GameFontNormal", "Character they're on now:")
+    lbl:SetPoint("TOPLEFT", 10, -48)
+    local box = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
+    box:SetSize(150, 22)
+    box:SetAutoFocus(false)
+    box:SetPoint("LEFT", lbl, "RIGHT", 12, 0)
+    local status = UI.Text(page, "GameFontHighlightSmall")
+    local share = UI.Button(page, "Ask to share", 110, 22, function()
+        local ok, err = ns:RequestShare(box:GetText())
+        if ok then
+            status:SetText("|cff7fff7fAsked. They'll get a pop-up to say yes.|r")
+            box:SetText(""); box:ClearFocus()
+        else
+            status:SetText("|cffff6060" .. err .. "|r")
+        end
+    end)
+    share:SetPoint("LEFT", box, "RIGHT", 8, 0)
+    box:SetScript("OnEnterPressed", function() share:Click() end)
+    box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    status:SetPoint("LEFT", share, "RIGHT", 10, 0)
+
+    local meLbl = UI.Text(page, "GameFontNormal", "Your name for them:")
+    meLbl:SetPoint("TOPLEFT", 10, -76)
+    local meBox = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
+    meBox:SetSize(110, 22)
+    meBox:SetAutoFocus(false)
+    meBox:SetMaxLetters(20)
+    meBox:SetPoint("LEFT", meLbl, "RIGHT", 12, 0)
+    local function SaveName(self)
+        local v = (self:GetText() or ""):gsub("[:;,|]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+        if v ~= "" then ns.db.shareLabel = v end
+        self:SetText(ns.db.shareLabel or ""); self:ClearFocus()
+    end
+    meBox:SetScript("OnEnterPressed", SaveName)
+    meBox:SetScript("OnEditFocusLost", SaveName)
+    meBox:SetScript("OnEscapePressed", function(self) self:SetText(ns.db.shareLabel or ""); self:ClearFocus() end)
+    local nameLbl = UI.Text(page, "GameFontDisableSmall")
+    nameLbl:SetPoint("LEFT", meBox, "RIGHT", 10, 0)
+
+    local head = UI.Text(page, "GameFontNormal", "Sharing with")
+    head:SetPoint("TOPLEFT", 10, -100)
+
+    local stopArmed = {}
+    local list = UI.List(page, 26, function(row)
+        row.name = UI.Text(row, "GameFontHighlight")
+        row.name:SetPoint("LEFT", 6, 0)
+        row.info = UI.Text(row, "GameFontHighlightSmall")
+        row.info:SetPoint("LEFT", 170, 0)
+        row.stop = UI.Button(row, "Stop sharing", 100, 20, function(self)
+            local acc = row.item and row.item.acc
+            if not acc then return end
+            if stopArmed[acc] and GetTime() - stopArmed[acc] < 4 then
+                stopArmed[acc] = nil
+                ns:StopSharing(acc)
+                page:Refresh()
+            else
+                stopArmed[acc] = GetTime()
+                self:SetText("Click to confirm")
+                C_Timer.After(4, function() if self:IsShown() then self:SetText("Stop sharing") end end)
+            end
+        end)
+        row.stop:SetPoint("RIGHT", -6, 0)
+        row.sync = UI.Button(row, "Sync now", 80, 20, function()
+            local acc = row.item and row.item.acc
+            if not acc then return end
+            local ok, who = ns:SyncPartner(acc, true)
+            print("|cff7fb8ffStashwise|r " .. (ok and ("Syncing with " .. who .. ".") or "They don't look online right now."))
+        end)
+        row.sync:SetPoint("RIGHT", row.stop, "LEFT", -4, 0)
+    end, function(row, it)
+        if it.empty then
+            row.name:SetText("|cffaaaaaa" .. it.text .. "|r"); row.info:SetText("")
+            row.stop:Hide(); row.sync:Hide()
+            return
+        end
+        row.stop:Show(); row.sync:Show(); row.stop:SetText("Stop sharing")
+        local p = it.p
+        local who = ns:PartnerOnline(p)
+        row.name:SetText("|cffffd100" .. (p.label or "?") .. "|r")
+        row.info:SetText(string.format("%s   %d %s   %s",
+            who and ("|cff7fff7fonline as " .. who .. "|r") or "|cffaaaaaaoffline|r",
+            ns.CountKeys(p.chars or {}), ns.Plural(ns.CountKeys(p.chars or {}), "character", "characters"),
+            p.lastSync and ("synced " .. ns.Ago(time() - p.lastSync) .. " ago") or "|cffaaaaaanot synced yet|r"))
+    end)
+    list:SetPoint("TOPLEFT", 4, -118)
+    list:SetPoint("RIGHT", -4, 0)
+    list:SetHeight(26 * 3 + 4)
+
+    local count = UI.Check(page, "Count their items in quest pop-ups and crafting",
+        function() return ns.db.settings.shareCount ~= false end,
+        function(v) ns.db.settings.shareCount = v; ns:Changed("share") end,
+        "Their items are marked with their name, so you know to ask them.")
+    count:SetPoint("TOPLEFT", 10, -206)
+    local asks = UI.Check(page, "Let them ask me for items",
+        function() return ns.db.settings.shareAsks ~= false end,
+        function(v) ns.db.settings.shareAsks = v end,
+        "When they press Ask, you get a pop-up saying what they need and where you have it.")
+    asks:SetPoint("TOPLEFT", 10, -232)
+
+    local reqHead = UI.Text(page, "GameFontNormal", "Requests you've received")
+    reqHead:SetPoint("TOPLEFT", 10, -266)
+    local clear = UI.Button(page, "Clear", 70, 20, function()
+        wipe(ns.db.asksIn); page:Refresh()
+    end)
+    clear:SetPoint("LEFT", reqHead, "RIGHT", 10, 0)
+    local reqs = UI.List(page, 22, function(row)
+        UI.ItemRowParts(row)
+        row.name:SetPoint("RIGHT", -8, 0)
+    end, function(row, it)
+        if it.empty then
+            row.icon:Hide(); row.name:SetText("|cffaaaaaa" .. it.text .. "|r"); row.right:SetText("")
+            return
+        end
+        row.icon:Show()
+        row.icon:SetTexture(ns.ItemIcon(it.id))
+        local mine = 0
+        for _, h in ipairs(ns:Holders(it.id, false)) do if not ns.IsPartnerKey(h.key) then mine = mine + h.total end end
+        row.name:SetText(string.format("|cffffd100%s|r (%s) wants %s%s%s. |cffaaaaaaYou have %d.|r",
+            it.from or "?", it.char or "?", (it.qty and it.qty > 0) and (it.qty .. " ") or "",
+            UI.QualityName(it.id), (it.why and it.why ~= "") and (" for " .. it.why) or "", mine))
+        row.right:SetText("|cffaaaaaa" .. ns.Ago(time() - (it.t or time())) .. " ago|r")
+    end)
+    reqs:SetPoint("TOPLEFT", 4, -286)
+    reqs:SetPoint("BOTTOMRIGHT", -4, 4)
+
+    function page:Refresh()
+        if not meBox:HasFocus() then meBox:SetText(ns.db.shareLabel or "") end
+        nameLbl:SetText("Shared: bags, bank, mail, gear worn, gold and level. Never your settings.")
+        local items = {}
+        for acc, p in pairs(ns:Partners()) do items[#items + 1] = { acc = acc, p = p } end
+        table.sort(items, function(a, b) return (a.p.label or "") < (b.p.label or "") end)
+        if #items == 0 then items[1] = { empty = true, text = "Nobody yet. Type the character they're playing and press Ask to share." } end
+        list:SetItems(items)
+        count:Refresh(); asks:Refresh()
+        local r = {}
+        for _, a in ipairs(ns.db.asksIn or {}) do r[#r + 1] = a end
+        if #r == 0 then r[1] = { empty = true, text = "No requests." } end
+        reqs:SetItems(r)
     end
 end
 

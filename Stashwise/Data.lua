@@ -277,8 +277,14 @@ ns.PLACE_LABEL = { bags = "Bags", bank = "Bank", mail = "Mail", equip = "Worn" }
 local listeners = {}
 function ns:OnChange(fn) listeners[#listeners + 1] = fn end
 
+local SHARED_CHANGES = { bags = true, bank = true, mail = true, equipped = true, char = true }
 function ns:Changed(what)
     self.index = nil
+    if SHARED_CHANGES[what] and self.meKey and self.db.chars[self.meKey] then
+        local c = self.db.chars[self.meKey]
+        c.ver = (c.ver or 0) + 1
+        if ns.ShareChanged then ns.Try("share", ns.ShareChanged) end
+    end
     self:Debounce("changed", 0.25, function()
         for _, fn in ipairs(listeners) do ns.Try("refresh", fn, what) end
     end)
@@ -307,27 +313,51 @@ function ns:Index()
         for id, n in pairs(c.mailSent or {}) do AddTo(index, id, key, "mail", n) end
         for _, link in pairs(c.equipped or {}) do AddTo(index, ns.ItemIDFromLink(link), key, "equip", 1) end
     end
+    -- characters of people you share with
+    local pchars = {}
+    for acc, p in pairs(self.db.partners or {}) do
+        for ckey, c in pairs(p.chars or {}) do
+            local key = "P:" .. acc .. ":" .. ckey
+            pchars[key] = { c = c, p = p, acc = acc }
+            for id, n in pairs(c.bags or {}) do AddTo(index, id, key, "bags", n) end
+            for id, n in pairs(c.bank or {}) do AddTo(index, id, key, "bank", n) end
+            for id, n in pairs(c.mail or {}) do AddTo(index, id, key, "mail", n) end
+            for _, id in ipairs(c.equippedIDs or {}) do AddTo(index, id, key, "equip", 1) end
+        end
+    end
+    self.partnerChars = pchars
     self.multiRealm = ns.CountKeys(realms) > 1
     self.index = index
     return index
 end
 
 -- How many of itemID: total, my count, everyone else's count, per-char table.
-function ns:Count(itemID, includeEquipped)
+-- planning = true for quest and crafting counts; partners are left out of those
+-- when "Count their items" is off.
+local function Skip(key, planning)
+    return planning and ns.IsPartnerKey and ns.IsPartnerKey(key) and ns.db.settings.shareCount == false
+end
+
+function ns:Count(itemID, includeEquipped, planning)
     local e = self:Index()[itemID]
     if not e then return 0, 0, 0, {} end
     local mine, others, total = 0, 0, 0
-    for key, b in pairs(e.by) do
+    local by = e.by
+    if planning and self.db.settings.shareCount == false then
+        by = {}
+        for key, b in pairs(e.by) do if not Skip(key, true) then by[key] = b end end
+    end
+    for key, b in pairs(by) do
         local n = b.total - ((not includeEquipped) and (b.equip or 0) or 0)
         total = total + n
         if key == self.meKey then mine = mine + n else others = others + n end
     end
-    return total, mine, others, e.by
+    return total, mine, others, by
 end
 
 -- Sorted list of { key, total, bags, bank, mail, equip } for one item.
-function ns:Holders(itemID, includeEquipped)
-    local _, _, _, by = self:Count(itemID, includeEquipped)
+function ns:Holders(itemID, includeEquipped, planning)
+    local _, _, _, by = self:Count(itemID, includeEquipped, planning)
     local out = {}
     for key, b in pairs(by) do
         local n = b.total - ((not includeEquipped) and (b.equip or 0) or 0)
@@ -338,7 +368,10 @@ function ns:Holders(itemID, includeEquipped)
     end
     table.sort(out, function(a, b)
         if (a.key == ns.meKey) ~= (b.key == ns.meKey) then return a.key == ns.meKey end
-        return a.total > b.total
+        local pa, pb = ns.IsPartnerKey(a.key), ns.IsPartnerKey(b.key)
+        if pa ~= pb then return pb end -- your own characters before a partner's
+        if a.total ~= b.total then return a.total > b.total end
+        return a.key < b.key
     end)
     return out
 end

@@ -23,12 +23,14 @@ Log in once and open the bank once. The game only lets add-ons read a bank while
 - **Crafting:** a panel beside the profession window shows how many you can make from your bags and how many with every character's materials, who holds each material, what's still left to gather for the number you plan to make, and (with Auctionator) the cost, sale price and profit. It also lists recipes your other characters' materials would let you make.
 - **Bank full stacks:** at the bank, press the Stashwise tab on top of the bank window to move every full stack from your bags into the bank. Partial stacks stay in your bags so they can keep filling. Quest items, ammo and anything in a quiver or special bag stay put. It only moves when you press it.
 - **Junk guard:** the game's Sell All Junk button sells every grey item. If a grey item is one you've marked to keep, or one a quest needs, Stashwise warns you at the vendor first.
-- **One window, seven tabs:**
+- **Sharing with a friend:** pair up with another player who runs Stashwise. You each see the other's bags, bank and mail on tooltips, in searches, in quest pop-ups and in crafting counts, marked with their name. Press **Ask** on a quest, item or crafting material they hold and they get a pop-up saying what you need and which of their characters has it. If they're offline, the request waits until they log in. Both of you have to say yes, and either of you can stop sharing at any time.
+- **One window, eight tabs:**
   - **Items:** search everything on every character, or narrow it to one character or one place. Right-click an item to keep it. Shift-click links it in chat.
   - **Characters:** level, gold, free bag space, estimated rested XP and when it will be full, professions, and when each bank was last read.
   - **Quests:** quest items found on your characters, and what your other characters need from you.
   - **Upgrades:** gear on one character that another could wear, including items they can wear within a few levels. Soulbound items only count for their owner.
   - **Worth:** what each character's stored goods are worth and the most valuable stacks.
+  - **Sharing:** type the character your friend is playing and press **Ask to share**. Set the name they see you as, sync now, stop sharing, choose whether their items count in quests and crafting, and see the requests they've sent you.
   - **Settings:** turn each feature on or off.
   - **Debug:** a self-test, a log, and a Copy report button.
 
@@ -45,4 +47,5 @@ Open the **Debug** tab and press **Run self-test**. Every check says OK or NO wi
 - Banks are only read while open, so each character's bank list is as fresh as their last bank visit.
 - Add-ons can't move items between characters. Stashwise tells you who to log into and what to mail.
 - Rested XP is an estimate based on the classic rule (in an inn, 5% of a level every 8 hours, up to 150%).
+- Sharing only updates while you're both online. In between, you see what their characters had the last time you were both on.
 - The upgrade check compares item level, so it's a pointer, not a stat-weight verdict.

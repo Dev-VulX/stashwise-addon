@@ -4,7 +4,7 @@ ns = ns or {}
 Stashwise = ns
 
 ns.name = "Stashwise"
-ns.version = "0.1.1"
+ns.version = "0.2.0"
 
 ---------------------------------------------------------------------------
 -- Logging. Everything worth knowing goes here so the Debug tab can show it
@@ -183,10 +183,14 @@ function ns.ClassColor(classFile)
     return ns.CLASS_COLORS[classFile or ""] or "dddddd"
 end
 
-function ns:CharLabel(key)
-    local c = self.db.chars[key]
+function ns:CharLabel(key, noOwner)
+    local c, partner = self:GetChar(key)
     if not c then return key end
     local name = c.name or key
+    if partner then
+        return "|cff" .. ns.ClassColor(c.classFile) .. name .. "|r"
+            .. (noOwner and "" or (" |cffaaaaaa(" .. (partner.label or "friend") .. ")|r"))
+    end
     if self.multiRealm and c.realm then name = name .. "-" .. c.realm end
     return "|cff" .. ns.ClassColor(c.classFile) .. name .. "|r"
 end
@@ -212,6 +216,8 @@ local DEFAULTS = {
     minimapAngle = 200,
     backpackButton = true,
     debugChat = false,       -- echo warnings and errors to chat
+    shareCount = true,       -- a sharing partner's items count in quest pop-ups and crafting
+    shareAsks = true,        -- let sharing partners ask you for items
 }
 
 local function applyDefaults(t, d)
@@ -226,6 +232,8 @@ function ns:InitDB()
     local db = StashwiseDB
     db.version = db.version or 1
     db.chars = db.chars or {}
+    db.partners = db.partners or {}
+    db.asksIn = db.asksIn or {}
     db.itemNames = db.itemNames or {}
     db.protected = db.protected or {}
     db.settings = db.settings or {}

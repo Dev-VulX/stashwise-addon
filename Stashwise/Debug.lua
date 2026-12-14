@@ -44,6 +44,11 @@ function ns.RunSelfTest()
     check("Backpack tab", ns.backpackHooked, ns.backpackAnchor and ("on " .. ns.backpackAnchor) or "opens with your bags", true)
     check("Bank full-stacks button", ns.bankButtonAnchor ~= nil, ns.bankButtonAnchor and "on Blizzard's bank window"
         or "appears when you open your bank", true)
+    local np = ns.CountKeys(ns.db.partners or {})
+    check("Sharing", has("C_ChatInfo.SendAddonMessage"), np == 0 and "not sharing with anyone (optional)"
+        or string.format("%d %s; sent %d, received %d, waits %d%s", np, ns.Plural(np, "partner", "partners"),
+            ns.share.sent, ns.share.recv, ns.share.throttled,
+            ns.share.lastError and (", last error: " .. ns.share.lastError) or ""), np == 0)
     check("Characters known", ns.CountKeys(ns.db.chars) > 0, ns.CountKeys(ns.db.chars) .. " characters")
     check("Errors this session", ns.errorCount == 0, ns.errorCount .. " errors")
     ns.selfTestTime = date and date("%H:%M:%S") or "?"
@@ -84,6 +89,10 @@ function ns.BuildReport()
         out[#out + 1] = string.format("  %s L%s %s bags:%d bank:%s mail:%d gear:%d quests:%d", key, tostring(c.level),
             tostring(c.classFile), ns.CountKeys(c.bags), c.lastBank and ns.CountKeys(c.bank) or "unseen",
             ns.CountKeys(c.mail), #(c.gear or {}), #(c.quests or {}))
+    end
+    for acc, p in pairs(ns.db.partners or {}) do
+        out[#out + 1] = string.format("  shared: %s (%s) %d characters, synced %s", tostring(p.label), acc,
+            ns.CountKeys(p.chars or {}), p.lastSync and (ns.Ago(time() - p.lastSync) .. " ago") or "never")
     end
     out[#out + 1] = ""
     out[#out + 1] = "Recent log (newest last):"

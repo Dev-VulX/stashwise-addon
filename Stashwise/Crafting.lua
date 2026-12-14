@@ -114,7 +114,7 @@ function ns:CraftCounts(recipe)
     local mine, all = math.huge, math.huge
     local _, myKey = self:Me()
     for _, rg in ipairs(recipe.reagents) do
-        local total, _, _, by = self:Count(rg.itemID, false)
+        local total, _, _, by = self:Count(rg.itemID, false, true)
         local b = by[myKey]
         local bags = b and b.bags or 0
         mine = math.min(mine, math.floor(bags / rg.qty))
@@ -151,7 +151,7 @@ end
 
 local function BuildPanel()
     local f = CreateFrame("Frame", "StashwiseCraftPanel", UIParent, "BackdropTemplate")
-    f:SetSize(280, 420)
+    f:SetSize(320, 420)
     f:SetFrameStrata("HIGH")
     f:SetClampedToScreen(true)
     f:SetMovable(true)
@@ -271,7 +271,12 @@ function ns.RefreshCraftPanel(force)
     if not panel or not panel:IsShown() or not adapter then return end
     local id = adapter.Selected()
     if id == lastID and not force and not panel.dirty then return end
-    if id ~= lastID then quantity = 1 end
+    if id ~= lastID then
+        local r0 = id and adapter.Recipe(id)
+        local _, all0 = 0, 0
+        if r0 then _, all0 = ns:CraftCounts(r0) end
+        quantity = math.max(1, all0 or 1)
+    end
     lastID = id
     panel.dirty = false
     local r = id and adapter.Recipe(id)
@@ -291,7 +296,7 @@ function ns.RefreshCraftPanel(force)
         for i, row in ipairs(panel.rows) do
             local rg = r.reagents[i]
             if rg then
-                local total, _, _, by = ns:Count(rg.itemID, false)
+                local total, _, _, by = ns:Count(rg.itemID, false, true)
                 local b = by[myKey]
                 local bags = b and b.bags or 0
                 row.itemID = rg.itemID
@@ -300,6 +305,18 @@ function ns.RefreshCraftPanel(force)
                 local enough = total >= rg.qty * quantity
                 row.have:SetText(string.format("bags |cffffffff%d|r  all %s%d|r", bags,
                     enough and "|cff7fff7f" or "|cffff6060", total))
+                -- Ask a sharing partner when your own characters are short
+                local own = 0
+                for key, b2 in pairs(by) do
+                    if not ns.IsPartnerKey(key) then own = own + b2.total - (b2.equip or 0) end
+                end
+                local short = rg.qty * quantity - own
+                local acc = short > 0 and ns:PartnerHolding(rg.itemID) or nil
+                if acc and not row.ask and ns.UI and ns.UI.AskButton then
+                    row.ask = ns.UI.AskButton(row, 36)
+                    row.ask:SetPoint("LEFT", row, "RIGHT", 4, 0)
+                end
+                if row.ask then row.ask:SetAsk(acc, rg.itemID, short, r.name) end
                 row:Show()
                 y = -70 - i * 21
             else
@@ -321,7 +338,7 @@ function ns.RefreshCraftPanel(force)
     local lines = {}
     if r then
         for _, rg in ipairs(r.reagents) do
-            local total = ns:Count(rg.itemID, false)
+            local total = ns:Count(rg.itemID, false, true)
             local missing = rg.qty * quantity - total
             if missing > 0 then
                 lines[#lines + 1] = string.format("|cffff6060%d|r %s", missing, ns:ItemName(rg.itemID))

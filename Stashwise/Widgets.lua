@@ -239,6 +239,36 @@ function UI.ItemRowParts(row)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
+-- A small "Ask" button: sends a sharing partner a request for an item.
+function UI.AskButton(parent, width)
+    local b = UI.Button(parent, "Ask", width or 44, 18, function(self)
+        local a = self.ask
+        if a then ns:AskPartner(a.acc, a.id, a.qty, a.forWhat) end
+    end)
+    b:SetScript("OnEnter", function(self)
+        local a = self.ask
+        if not a then return end
+        local p = ns:Partners()[a.acc]
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Ask " .. (p and p.label or "them") .. " for this", 1, 1, 1)
+        GameTooltip:AddLine("They get a pop-up saying what you need and which of their characters has it."
+            .. ((p and not ns:PartnerOnline(p)) and " They're offline, so it waits until they log in." or ""), 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    function b:SetAsk(acc, id, qty, forWhat)
+        if acc and id then
+            self.ask = { acc = acc, id = id, qty = qty, forWhat = forWhat }
+            self:Show()
+        else
+            self.ask = nil
+            self:Hide()
+        end
+    end
+    b:Hide()
+    return b
+end
+
 function UI.QualityName(itemID, link)
     local name, _, quality = ns.GetItemInfo(link or itemID)
     name = name or ns:ItemName(itemID)
