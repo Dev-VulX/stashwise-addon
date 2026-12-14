@@ -11,6 +11,7 @@ local PAGE_ORDER = {
     { key = "items", label = "Items" },
     { key = "chars", label = "Characters" },
     { key = "quests", label = "Quests" },
+    { key = "recipes", label = "Recipes" },
     { key = "upgrades", label = "Upgrades" },
     { key = "worth", label = "Worth" },
     { key = "sharing", label = "Sharing" },
@@ -137,6 +138,171 @@ builders.items = function(page)
 end
 
 ---------------------------------------------------------------------------
+-- Recipes
+---------------------------------------------------------------------------
+local VERDICT = {
+    send = "|cff7fff7fSend to %s|r",
+    learnHere = "|cff7fff7f%s can learn it now|r",
+    later = "|cffffd100Keep for %s|r",
+    known = "|cff888888Everyone who could already knows it|r",
+    nobody = "|cff888888None of your characters has %s|r",
+}
+
+builders.recipes = function(page)
+    local state = { view = "handout", prof = "ALL", search = "", hideKnown = true }
+
+    local viewDrop = UI.Dropdown(page, 190, function()
+        return { { text = "Recipe scrolls to hand out", value = "handout" }, { text = "Who knows what", value = "known" } }
+    end, function() return state.view end, function(v) state.view = v; page:Refresh() end)
+    viewDrop:SetPoint("TOPLEFT", 8, -6)
+
+    local search = UI.Search(page, 150, function(text)
+        state.search = (text or ""):lower()
+        page:Refresh()
+    end, "Search recipes...")
+    search:SetPoint("LEFT", viewDrop, "RIGHT", 14, 0)
+
+    local profDrop = UI.Dropdown(page, 140, function()
+        local seen, out = {}, { { text = "All professions", value = "ALL" } }
+        for _, c in pairs(ns.db.chars) do
+            for _, p in ipairs(c.profs or {}) do seen[p.name] = true end
+        end
+        local names = {}
+        for n in pairs(seen) do names[#names + 1] = n end
+        table.sort(names)
+        for _, n in ipairs(names) do out[#out + 1] = { text = n, value = n } end
+        return out
+    end, function() return state.prof end, function(v) state.prof = v; page:Refresh() end)
+    profDrop:SetPoint("LEFT", search, "RIGHT", 8, 0)
+
+    local hideKnown = UI.Check(page, "Hide ones nobody needs", function() return state.hideKnown end,
+        function(v) state.hideKnown = v; page:Refresh() end, "Hide scrolls every character who could use them already knows.")
+    hideKnown:SetPoint("LEFT", profDrop, "RIGHT", 10, 0)
+
+    local countText = UI.Text(page, "GameFontNormalSmall")
+    countText:SetPoint("BOTTOMRIGHT", -10, 4)
+
+    local hint = UI.Text(page, "GameFontDisableSmall")
+    hint:SetPoint("BOTTOMLEFT", 8, 4)
+    hint:SetPoint("RIGHT", countText, "LEFT", -12, 0)
+    hint:SetJustifyH("LEFT")
+
+    local list = UI.List(page, 38, function(row)
+        UI.ItemRowParts(row)
+        row.name:ClearAllPoints()
+        row.name:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 8, -1)
+        row.name:SetPoint("RIGHT", -230, 0)
+        row.sub = UI.Text(row, "GameFontHighlightSmall")
+        row.sub:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", 8, 1)
+        row.sub:SetPoint("RIGHT", -230, 0)
+        row.sub:SetJustifyH("LEFT")
+        row.name:SetJustifyH("LEFT")
+        row.right:ClearAllPoints()
+        row.right:SetPoint("RIGHT", -10, 0)
+        row.right:SetWidth(220)
+        row.right:SetJustifyH("RIGHT")
+        row:SetScript("OnClick", function(self)
+            local it = self.item
+            if it and it.id and (IsModifiedClick and IsModifiedClick("CHATLINK") or IsShiftKeyDown()) then
+                local _, link = ns.GetItemInfo(it.id)
+                UI.InsertLink(link)
+            end
+        end)
+    end, function(row, it)
+        if it.empty then
+            row.icon:Hide(); row.name:SetText("|cffaaaaaa" .. it.text .. "|r"); row.sub:SetText(""); row.right:SetText("")
+            return
+        end
+        row.icon:Show()
+        if it.kind == "handout" then
+            row.icon:SetTexture(ns.ItemIcon(it.id))
+            row.name:SetText(UI.QualityName(it.id) .. "  |cffaaaaaa" .. it.prof .. (it.req and (" " .. it.req) or "") .. "|r")
+            local on = {}
+            for _, h in ipairs(it.holders) do
+                local where = (h.bank > 0 and "bank") or (h.mail > 0 and "mail") or "bags"
+                on[#on + 1] = ns:CharLabel(h.key) .. "'s " .. where .. (h.n > 1 and (" x" .. h.n) or "")
+            end
+            local others = {}
+            for i, t in ipairs(it.targets) do
+                if i > 1 and t.status ~= "known" then
+                    others[#others + 1] = ns:CharLabel(t.key) .. (t.status == "later" and (" |cffaaaaaa(at " .. t.need .. ")|r") or "")
+                end
+            end
+            row.sub:SetText("|cffaaaaaaOn|r " .. table.concat(on, ", ")
+                .. (#others > 0 and ("   |cffaaaaaaalso:|r " .. table.concat(others, ", ")) or ""))
+            local who = it.best and ns:CharLabel(it.best.key, true) or ""
+            local extra = (it.verdict == "later" and it.best) and (" |cffaaaaaa(at " .. it.best.need .. ", has " .. it.best.rank .. ")|r") or ""
+            local unread = (it.best and it.best.unread and it.verdict ~= "known") and " |cffaaaaaa?|r" or ""
+            row.right:SetText(string.format(VERDICT[it.verdict], it.verdict == "nobody" and it.prof or who) .. extra .. unread)
+        else
+            row.icon:SetTexture(it.product and ns.ItemIcon(it.product) or 134939)
+            row.name:SetText("|cffffffff" .. it.name .. "|r  |cffaaaaaa" .. it.prof .. "|r")
+            local who = {}
+            for _, key in ipairs(it.knownBy) do who[#who + 1] = ns:CharLabel(key) end
+            row.sub:SetText("|cffaaaaaaKnown by|r " .. table.concat(who, ", "))
+            row.right:SetText(it.canMake > 0 and ("|cff7fff7fcan make " .. it.canMake .. "|r |cffaaaaaawith everyone's materials|r")
+                or "|cffaaaaaanot enough materials|r")
+        end
+    end)
+    list:SetPoint("TOPLEFT", 4, -36)
+    list:SetPoint("BOTTOMRIGHT", -4, 22)
+
+    local function CanMake(r)
+        local n
+        for id, qty in pairs(r.reagents or {}) do
+            local have = ns:Count(id, false, true)
+            local k = math.floor(have / math.max(1, qty))
+            n = n and math.min(n, k) or k
+        end
+        return n or 0
+    end
+
+    function page:Refresh()
+        viewDrop:Refresh(); profDrop:Refresh(); hideKnown:Refresh()
+        hideKnown:SetShown(state.view == "handout")
+        local items, s = {}, state.search
+        local function match(name, prof)
+            return (state.prof == "ALL" or prof == state.prof) and (s == "" or name:lower():find(s, 1, true))
+        end
+        if state.view == "handout" then
+            local waiting = 0
+            for _, r in ipairs(ns:RecipesToHandOut()) do
+                if match(r.name, r.prof) and not (state.hideKnown and (r.verdict == "known" or r.verdict == "nobody")) then
+                    r.kind = "handout"
+                    items[#items + 1] = r
+                    if r.verdict == "send" or r.verdict == "learnHere" then waiting = waiting + 1 end
+                end
+            end
+            countText:SetText(waiting .. " ready to learn")
+            if #items == 0 then
+                items[1] = { empty = true, text = "No recipe scrolls waiting. Any recipe, pattern, plans, formula or schematic on your characters shows up here." }
+            end
+            hint:SetText("Open each profession once on each character so Stashwise knows its recipes.  |cffaaaaaa?|r = not read yet.  Shift-click: link.")
+        else
+            for _, e in pairs(ns:RecipeIndex().byName) do
+                if match(e.name, e.prof) then
+                    local keys = {}
+                    for key in pairs(e.knownBy) do keys[#keys + 1] = key end
+                    table.sort(keys)
+                    items[#items + 1] = { kind = "known", id = e.product, name = e.name, prof = e.prof, product = e.product,
+                        knownBy = keys, canMake = CanMake(e) }
+                end
+            end
+            table.sort(items, function(a, b)
+                if a.prof ~= b.prof then return a.prof < b.prof end
+                return a.name < b.name
+            end)
+            countText:SetText(#items .. " " .. ns.Plural(#items, "recipe", "recipes"))
+            if #items == 0 then
+                items[1] = { empty = true, text = "No recipes read yet. Open a profession window on each character once and its recipes appear here." }
+            end
+            hint:SetText("Counts use every character's bags, bank and mail.   Shift-click: link the item it makes.")
+        end
+        list:SetItems(items)
+    end
+end
+
+---------------------------------------------------------------------------
 -- Characters
 ---------------------------------------------------------------------------
 builders.chars = function(page)
@@ -195,7 +361,13 @@ builders.chars = function(page)
         row.name:SetText(ns:CharLabel(it.key) .. "  |cffffffff" .. (c.level or "?") .. "|r"
             .. (it.key == ns.meKey and "  |cffaaaaaa(you)|r" or ""))
         local profs = {}
-        for _, p in ipairs(c.profs or {}) do profs[#profs + 1] = p.name .. " " .. (p.rank or "?") end
+        for _, p in ipairs(c.profs or {}) do
+            local book = c.recipes and c.recipes[p.name]
+            local n = 0
+            if book then for _ in pairs(book.list or {}) do n = n + 1 end end
+            local recipes = book and (" |cff888888(" .. n .. " " .. ns.Plural(n, "recipe", "recipes") .. ")|r") or ""
+            profs[#profs + 1] = p.name .. " " .. (p.rank or "?") .. recipes
+        end
         row.sub:SetText("|cffaaaaaa" .. ((#profs > 0) and table.concat(profs, ", ") or "No professions read yet") .. "|r")
         row.gold:SetText(ns.FormatMoney(c.gold or 0))
         if c.bagSlots then
@@ -632,6 +804,7 @@ builders.settings = function(page)
         { "questOthers", "Pop-up when another character's quest needs something you hold", "Shown at login, once per quest." },
         { "questLogMarks", "Bag mark in the quest log", "A small bag next to quests whose items are stored on your characters." },
         { "craftPanel", "Panel beside the profession window", "Counts with everyone's materials, what's missing, and profit." },
+        { "recipeTips", "Recipe tips on tooltips", "Recipe scrolls say which of your characters should learn them; crafted items say who can make them." },
         { "junkGuard", "Warn at vendors about grey items you're keeping", "Sell All Junk sells every grey item; this warns you first." },
         { "upgradeWhites", "Include white (common) gear in upgrades", "Useful at low levels; noisy later." },
         { "minimap", "Minimap button", nil, function(v) if ns.minimapButton then ns.minimapButton:SetShown(v) end end },

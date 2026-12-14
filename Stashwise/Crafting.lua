@@ -105,6 +105,8 @@ local function ActiveAdapter()
     end
 end
 
+function ns.CraftAdapter() return ActiveAdapter() end
+
 ---------------------------------------------------------------------------
 -- Counting
 ---------------------------------------------------------------------------

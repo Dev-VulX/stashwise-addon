@@ -53,6 +53,7 @@ end
 
 local function SafeAdd(tooltip, itemID)
     local ok, err = pcall(AddLines, tooltip, itemID)
+    if ok and itemID and ns.AddRecipeTooltip then ok, err = pcall(ns.AddRecipeTooltip, ns, tooltip, itemID) end
     if not ok and not ns.tooltipErrorLogged then
         ns.tooltipErrorLogged = true
         ns:Error("tooltip", "%s", tostring(err))

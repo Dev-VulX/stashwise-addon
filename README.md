@@ -20,13 +20,16 @@ Log in once and open the bank once. The game only lets add-ons read a bank while
 
 - **Tooltips:** hover any item to see how many each character has and where (bags, bank, mail or worn).
 - **Quest items:** when you pick up a quest that needs items stored in your own bank or on another character, a pop-up says where they are, so you fetch them instead of farming. Quests with stored items get a small bag mark in the quest log. When you log in on a character holding something another character's quest needs, you're told about that too.
+- **Professions and recipes on every character:** open each profession once on each character and Stashwise remembers what it knows. Recipe scrolls (recipes, patterns, plans, formulas, schematics) on any character say on their tooltip who should learn them: the character with that profession and enough skill who doesn't know it yet, plus who has to wait for more skill. Crafted items say which of your characters can make them.
+- **Recipes tab:** *Recipe scrolls to hand out* lists every scroll sitting on your characters with where it should go ("Send to Fizz"). *Who knows what* lists every recipe your characters know, who knows it, and how many you could make with everyone's materials. Search and filter by profession.
 - **Crafting:** a panel beside the profession window shows how many you can make from your bags and how many with every character's materials, who holds each material, what's still left to gather for the number you plan to make, and (with Auctionator) the cost, sale price and profit. It also lists recipes your other characters' materials would let you make.
 - **Bank full stacks:** at the bank, press the Stashwise tab on top of the bank window to move every full stack from your bags into the bank. Partial stacks stay in your bags so they can keep filling. Quest items, ammo and anything in a quiver or special bag stay put. It only moves when you press it.
 - **Junk guard:** the game's Sell All Junk button sells every grey item. If a grey item is one you've marked to keep, or one a quest needs, Stashwise warns you at the vendor first.
 - **Sharing with a friend:** pair up with another player who runs Stashwise. You each see the other's bags, bank and mail on tooltips, in searches, in quest pop-ups and in crafting counts, marked with their name. Press **Ask** on a quest, item or crafting material they hold and they get a pop-up saying what you need and which of their characters has it. If they're offline, the request waits until they log in. Both of you have to say yes, and either of you can stop sharing at any time.
-- **One window, eight tabs:**
+- **One window, nine tabs:**
   - **Items:** search everything on every character, or narrow it to one character or one place. Right-click an item to keep it. Shift-click links it in chat.
   - **Characters:** level, gold, free bag space, estimated rested XP and when it will be full, professions, and when each bank was last read.
+  - **Recipes:** recipe scrolls to hand out, and who knows what.
   - **Quests:** quest items found on your characters, and what your other characters need from you.
   - **Upgrades:** gear on one character that another could wear, including items they can wear within a few levels. Soulbound items only count for their owner.
   - **Worth:** what each character's stored goods are worth and the most valuable stacks.

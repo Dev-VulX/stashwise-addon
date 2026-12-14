@@ -4,7 +4,7 @@ ns = ns or {}
 Stashwise = ns
 
 ns.name = "Stashwise"
-ns.version = "0.2.1"
+ns.version = "0.3.0"
 
 ---------------------------------------------------------------------------
 -- Logging. Everything worth knowing goes here so the Debug tab can show it
@@ -216,6 +216,7 @@ local DEFAULTS = {
     minimapAngle = 200,
     backpackButton = true,
     debugChat = false,       -- echo warnings and errors to chat
+    recipeTips = true,       -- recipe scrolls say which character should learn them; crafted items say who makes them
     shareCount = true,       -- a sharing partner's items count in quest pop-ups and crafting
     shareAsks = true,        -- let sharing partners ask you for items
 }

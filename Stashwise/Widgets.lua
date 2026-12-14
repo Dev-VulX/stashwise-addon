@@ -46,12 +46,12 @@ function UI.Check(parent, label, get, set, tip)
     return cb
 end
 
-function UI.Search(parent, width, onChange)
+function UI.Search(parent, width, onChange, hintText)
     local e = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
     e:SetSize(width or 200, 22)
     e:SetAutoFocus(false)
     e:SetMaxLetters(60)
-    local hint = UI.Text(e, "GameFontDisableSmall", "Search items...")
+    local hint = UI.Text(e, "GameFontDisableSmall", hintText or "Search items...")
     hint:SetPoint("LEFT", 4, 0)
     e:SetScript("OnTextChanged", function(self)
         hint:SetShown(self:GetText() == "")
