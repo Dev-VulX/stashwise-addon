@@ -32,6 +32,14 @@ function API.SetGuildBank(key)
     return true
 end
 
+-- True when you're logged in on the guild bank character right now.
+function API.IsGuildBankHere()
+    local key = API.GuildBankKey()
+    if not key then return false end
+    local me = ns.meKey or select(2, ns:Me())
+    return key == me
+end
+
 function API.OpenSettings() if ns.OpenTab then ns.OpenTab("settings") end end
 
 -- Everything the guild bank character holds, with one entry per item:
