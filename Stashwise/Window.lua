@@ -832,12 +832,31 @@ builders.settings = function(page)
             { text = "10 levels", value = 10 } }
     end, s("upgradeSoonLevels"), set("upgradeSoonLevels"))
     drop:SetPoint("LEFT", lbl, "RIGHT", 10, 0)
+
+    -- The guild bank character: Last Watch puts everything it holds on lastwatch.gg's Guild Bank page.
+    local bankLbl = UI.Text(page, "GameFontHighlight", "Guild bank character")
+    bankLbl:SetPoint("TOPLEFT", 16, y - 42)
+    local bankDrop = UI.Dropdown(page, 190, function()
+        local out = { { text = "None", value = false } }
+        for _, key in ipairs(SortedCharKeys()) do out[#out + 1] = { text = ns:CharLabel(key, true), value = key } end
+        return out
+    end, function() return ns.db.settings.guildBank or false end, function(v)
+        ns.db.settings.guildBank = v or nil
+        ns:Info("api", v and ("Guild bank character set to " .. tostring(v) .. ".") or "Guild bank character cleared.")
+        if StashwiseAPI and StashwiseAPI._Notify then StashwiseAPI._Notify("picked") end
+    end)
+    bankDrop:SetPoint("LEFT", bankLbl, "RIGHT", 10, 0)
+    local bankHint = UI.Text(page, "GameFontDisableSmall",
+        "With the Last Watch add-on, this character's bags, bank, mail and gold go on the Guild Bank page of lastwatch.gg.\nLog in on it and open its bank once so the bank is counted too.")
+    bankHint:SetPoint("TOPLEFT", bankLbl, "BOTTOMLEFT", 0, -8)
+    bankHint:SetJustifyH("LEFT")
     local hint = UI.Text(page, "GameFontDisableSmall",
         "Open Stashwise from the tab on your backpack, the minimap button, the AddOns button by the minimap,\nor a key you set in Key Bindings > AddOns > Stashwise.")
     hint:SetPoint("BOTTOMLEFT", 10, 8)
     function page:Refresh()
         for _, cb in ipairs(checks) do cb:Refresh() end
         drop:Refresh()
+        bankDrop:Refresh()
     end
 end
 

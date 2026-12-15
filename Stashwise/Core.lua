@@ -4,7 +4,7 @@ ns = ns or {}
 Stashwise = ns
 
 ns.name = "Stashwise"
-ns.version = "0.3.1"
+ns.version = "0.4.0"
 
 ---------------------------------------------------------------------------
 -- Logging. Everything worth knowing goes here so the Debug tab can show it

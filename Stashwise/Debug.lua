@@ -30,6 +30,11 @@ function ns.RunSelfTest()
     check("Bank", me and me.lastBank ~= nil,
         (me and me.lastBank) and ("read " .. ns.Ago(time() - me.lastBank) .. " ago; containers " .. table.concat(bankIDs, " "))
         or "not read yet on this character - visit a banker once")
+    do
+        local gb = StashwiseAPI and StashwiseAPI.GuildBank and StashwiseAPI.GuildBank()
+        check("Guild bank for Last Watch", true, gb and (gb.name .. ": " .. #gb.items .. " kinds of items, bank " ..
+            (gb.bankRead and ("read " .. ns.Ago(time() - gb.bankRead) .. " ago") or "not read yet")) or "no guild bank character picked (Settings tab)", true)
+    end
     check("Mail reading", has("GetInboxItem") and has("GetInboxNumItems"))
     check("Item names known", ns.CountKeys(ns.db.itemNames) > 0, ns.CountKeys(ns.db.itemNames) .. " names")
     check("Tooltip counts", ns.tooltipHook ~= nil, ns.tooltipHook or "no tooltip hook found")
