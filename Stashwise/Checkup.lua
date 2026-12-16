@@ -1,8 +1,8 @@
 -- Add-on checkup. Shared by Last Watch, Tendwell and Stashwise: the same file ships in all three.
 -- Whichever add-on loads first sets it up; a newer copy of this file replaces an older one.
 --
--- Every window of the three add-ons has a small Debug button. It opens the checkup window, and
--- "Run full check" goes through every feature of every installed add-on, one at a time:
+-- Every window of the three add-ons has a small "Test all" button. It opens the checkup window and
+-- starts right away: it goes through every feature of every installed add-on, one at a time:
 --   * plain checks run a quarter of a second apart
 --   * anything that talks to the server (the guild roster, add-on messages) waits its turn: at least
 --     4 seconds after the last one, and only once every add-on's send queue is empty, so the game
@@ -12,7 +12,7 @@
 -- just after), and the game blocking an action. The whole report is saved into each add-on's own
 -- saved file, so any one of those files carries everything. "Save for Claude" reloads to write them.
 
-local V = 1
+local V = 2   -- 2: the Debug button became "Test all" and starts the run straight away
 local C = _G.DevVulxCheckup
 if C and (C.v or 0) >= V then return end
 C = C or {}
@@ -36,7 +36,7 @@ local COLOR = { OK = "7fff7f", FAIL = "ffb040", ERROR = "ff5050", BLOCKED = "ff5
 -- suite = { id, title, order, version, addon (folder name), steps() -> list, store() -> table in its saved data,
 --           errorMark() -> number, errorsSince(mark) -> { "text", ... }, busy() -> bool, why,
 --           report() -> its own detailed report text (optional), onUncaught(msg) (optional),
---           frames = { { "GlobalFrameName", x, y }, ... } windows that get a Debug button }
+--           frames = { { "GlobalFrameName", x, y }, ... } windows that get a Test all button }
 -- A step = { name, fn, server = true (talks to the server), wait = seconds to watch for late errors,
 --            check = function() return ok, detail end (run after the wait) }.
 -- fn returns: nothing or a detail string = OK; false, why = FAIL; "SKIP", why = not tried (and why).
@@ -447,7 +447,7 @@ local function MakeWindow()
   local how = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   how:SetPoint("TOPLEFT", 22, -68); how:SetPoint("RIGHT", -22, 0)
   how:SetJustifyH("LEFT"); how:SetSpacing(3)
-  how:SetText("|cffd4af37Run full check|r tries every feature, one at a time, spaced out so the game never throttles you. " ..
+  how:SetText("|cffd4af37Test all|r tries every feature, one at a time, spaced out so the game never throttles you. " ..
     "It takes a couple of minutes and pauses in combat. Your chat, guild and mail are left alone.\n" ..
     "When it's done, click |cffd4af37Save for Claude|r. The game reloads and writes the report into " ..
     "|cffffffffWTF\\Account\\<account>\\SavedVariables|r. Send any one of |cffffffffLastWatch.lua|r, " ..
@@ -483,7 +483,7 @@ local function MakeWindow()
   scroll:SetScrollChild(box)
   f.box, f.scroll, f.lines = box, scroll, {}
 
-  f.run = Button(f, "Run full check", 150, function()
+  f.run = Button(f, "Test all", 150, function()
     if C.Running() then C.Stop() else C.Start() end
   end, "Goes through every feature of every installed add-on, one at a time. Click again to stop.")
   f.run:SetPoint("BOTTOMLEFT", 18, 18)
@@ -551,7 +551,7 @@ function C.Refresh()
   if not f then return end
   f.sub:SetText("Installed: " .. Versions())
   local running = C.Running()
-  f.run.label:SetText(running and "Stop" or "Run full check")
+  f.run.label:SetText(running and "Stop" or "Test all")
   f.save:SetEnabledLook(not running)
   f.copy:SetEnabledLook(true)
   local run = C.run
@@ -565,7 +565,7 @@ function C.Refresh()
     f.shown = table.concat(f.lines, "\n")
     f.box:SetText(f.shown)
   else
-    f.shown = "Click Run full check to start."
+    f.shown = "Click Test all to start."
     f.box:SetText(f.shown)
   end
   C.Status()
@@ -586,7 +586,7 @@ if not C.ticker then
   C.ticker = C_Timer.NewTicker(0.5, function()
     local c = _G.DevVulxCheckup
     if c and c.frame and c.frame:IsShown() and c.Refresh and c.Running and c.run then
-      c.frame.run.label:SetText(c.Running() and "Stop" or "Run full check")
+      c.frame.run.label:SetText(c.Running() and "Stop" or "Test all")
       c.frame.save:SetEnabledLook(not c.Running())
       c.Status()
     end
@@ -594,18 +594,19 @@ if not C.ticker then
 end
 
 ---------------------------------------------------------------------------
--- Debug buttons on every window
+-- "Test all" buttons on every window
 ---------------------------------------------------------------------------
--- A small gold-edged "Debug" button. A red dot shows when an add-on hit an error since you last looked.
+-- A small gold-edged "Test all" button: opens the checkup and starts the full test straight away
+-- (if one is already running, it just shows it). A red dot shows when an add-on hit an error since you last looked.
 function C.AddButton(parent, point, x, y)
   if not parent or parent.dvxDebug then return parent and parent.dvxDebug end
   local b = CreateFrame("Button", nil, parent, BT)
-  b:SetSize(56, 20)
+  b:SetSize(66, 20)
   Skin(b, { 0.08, 0.12, 0.22, 1 }, GOLD, 10)
   b:SetFrameLevel((parent:GetFrameLevel() or 1) + 10)
   b:SetPoint(point or "TOPRIGHT", parent, point or "TOPRIGHT", x or -34, y or -8)
   local fs = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  fs:SetPoint("CENTER"); fs:SetText("Debug")
+  fs:SetPoint("CENTER"); fs:SetText("Test all")
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
   hl:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.2)
   hl:SetPoint("TOPLEFT", 2, -2); hl:SetPoint("BOTTOMRIGHT", -2, 2)
@@ -615,13 +616,15 @@ function C.AddButton(parent, point, x, y)
   if C.unseen == 0 then b.dot:Hide() end
   b:SetScript("OnClick", function()
     if PlaySound and SOUNDKIT then pcall(PlaySound, SOUNDKIT.IG_MAINMENU_OPTION) end
-    _G.DevVulxCheckup.Show()
+    local c = _G.DevVulxCheckup
+    c.Show()
+    if not c.Running() then c.Start() end
   end)
   b:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:SetText("Debug", 1, 0.82, 0)
-    GameTooltip:AddLine("Opens the add-on checkup: run every feature of Last Watch, Tendwell and Stashwise, " ..
-      "catch any errors, and save one report to send to Claude.", 1, 1, 1, true)
+    GameTooltip:SetText("Test all", 1, 0.82, 0)
+    GameTooltip:AddLine("Tests every feature of Last Watch, Tendwell and Stashwise, one at a time, spaced out so the game " ..
+      "never throttles you. Pauses in combat. Your chat, guild and mail are left alone. Then save one report to send to Claude.", 1, 1, 1, true)
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)

@@ -43,10 +43,10 @@ Click the **Stashwise** tab on top of your backpack, the minimap button (right-c
 
 Open the **Debug** tab and press **Run self-test**. Every check says OK or NO with a reason. Press **Copy report**, then Ctrl+C, and paste the report into a message. It includes the last 60 log lines, even from before a reload.
 
-## Debug: the add-on checkup
+## Test all: the add-on checkup
 
-Every Last Watch, Tendwell and Stashwise window has a small **Debug** button. It opens the add-on checkup.
-**Run full check** tries every feature of all three add-ons, one at a time, spaced out so the game never
+Every Last Watch, Tendwell and Stashwise window has a small **Test all** button. It opens the add-on checkup
+and starts right away: it tries every feature of all three add-ons, one at a time, spaced out so the game never
 throttles you or drops you: anything that talks to the server waits at least 4 seconds after the last one and
 until the send queues are empty. It pauses in combat, and it never posts in chat, invites, mails or moves items.
 Any error is caught: a step breaking, an error an add-on records while it runs, or the game blocking an action.
