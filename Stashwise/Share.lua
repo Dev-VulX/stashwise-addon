@@ -88,6 +88,8 @@ local function Pump()
     end
 end
 
+function ns.ShareQueueSize() return #queue end   -- for the add-on checkup
+
 local function Send(msg, to)
     if not to then return end
     queue[#queue + 1] = { msg = msg, to = to }

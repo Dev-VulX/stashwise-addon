@@ -4,7 +4,7 @@ ns = ns or {}
 Stashwise = ns
 
 ns.name = "Stashwise"
-ns.version = "0.4.1"
+ns.version = "0.4.2"
 
 ---------------------------------------------------------------------------
 -- Logging. Everything worth knowing goes here so the Debug tab can show it
@@ -28,7 +28,7 @@ function ns:Log(level, cat, msg, ...)
     local log = ns.log
     log[#log + 1] = e
     if #log > LOG_MAX then table.remove(log, 1) end
-    if level == "ERROR" then ns.errorCount = ns.errorCount + 1 end
+    if level == "ERROR" then ns.errorCount = ns.errorCount + 1; e.serial = ns.errorCount end
     if ns.db and ns.db.settings and ns.db.settings.debugChat and level ~= "DEBUG" then
         print("|cff7fb8ffStashwise|r " .. level .. " [" .. e.cat .. "] " .. e.msg)
     end
