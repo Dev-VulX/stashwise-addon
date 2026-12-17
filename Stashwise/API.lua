@@ -5,7 +5,7 @@ local _, ns = ...
 
 local API = {}
 _G.StashwiseAPI = API
-API.VERSION = 1
+API.VERSION = 2
 
 -- Which character is the guild bank (picked on the Settings tab). Returns the saved key or nil.
 function API.GuildBankKey()
@@ -38,6 +38,24 @@ function API.IsGuildBankHere()
     if not key then return false end
     local me = ns.meKey or select(2, ns:Me())
     return key == me
+end
+
+-- How many of an item your characters hold (bags, bank, mail), leaving out the guild bank
+-- character, since that's the guild's. Used by Handiwork's shopping list and smelting.
+-- Returns total, list of { name, class, total, bags, bank, mail } (most first).
+function API.ItemCount(itemID)
+    if not ns.db or not itemID then return 0, {} end
+    local gb = API.GuildBankKey()
+    local total, list = 0, {}
+    for _, h in ipairs(ns:Holders(itemID, false, true)) do
+        if h.key ~= gb and not (ns.IsPartnerKey and ns.IsPartnerKey(h.key)) then
+            local c = ns.db.chars[h.key] or {}
+            total = total + h.total
+            list[#list + 1] = { name = c.name or h.key, class = c.classFile, total = h.total,
+                bags = h.bags, bank = h.bank, mail = h.mail, me = (h.key == ns.meKey) }
+        end
+    end
+    return total, list
 end
 
 function API.OpenSettings() if ns.OpenTab then ns.OpenTab("settings") end end
