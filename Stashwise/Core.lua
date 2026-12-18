@@ -4,7 +4,7 @@ ns = ns or {}
 Stashwise = ns
 
 ns.name = "Stashwise"
-ns.version = "0.4.6"
+ns.version = "0.4.7"
 
 ---------------------------------------------------------------------------
 -- Logging. Everything worth knowing goes here so the Debug tab can show it
@@ -27,6 +27,7 @@ function ns:Log(level, cat, msg, ...)
     local e = { t = stamp(), lvl = level, cat = cat or "-", msg = tostring(msg) }
     local log = ns.log
     log[#log + 1] = e
+    do local R = _G.DevVulxErrors; if R and R.Note then pcall(R.Note, "Stashwise", e.t .. "  " .. level .. " [" .. e.cat .. "] " .. e.msg) end end
     if #log > LOG_MAX then table.remove(log, 1) end
     if level == "ERROR" then ns.errorCount = ns.errorCount + 1; e.serial = ns.errorCount
         local R = _G.DevVulxErrors; if R and R.Caught then pcall(R.Caught, "Stashwise", e.msg) end

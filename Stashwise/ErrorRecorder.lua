@@ -11,11 +11,17 @@
 --   * it's saved in each add-on's own file in WTF\Account\<account>\SavedVariables when you log out
 --     or /reload, so nothing is lost when the game closes
 --   * a small notice pops up the first time a new error happens, with a button to see them all
+--   * version 2: each add-on's recent activity (its debug log) is saved with the errors, so the lead-up
+--     to a problem is there too; errors you haven't looked at yet get a notice again at your next login;
+--     and the list is always reachable without typing anything: Escape > Options > AddOns > Add-on errors
+--
+-- One limit no add-on can get around: the game writes saved files only when you log out, exit or /reload.
+-- If the game itself crashes and closes, that session's errors and logs are lost for every add-on.
 --
 -- Whichever copy loads first sets things up; the others just add their add-on to the list.
 
 local ADDON = ...
-local VERSION = 1
+local VERSION = 2
 
 local R = _G.DevVulxErrors
 if type(R) ~= "table" then
@@ -32,6 +38,7 @@ R.svNames[ADDON] = (ADDON:gsub("[^%w]", "")) .. "Errors"   -- e.g. StashwiseErro
 
 local NICE = { ["LastWatch-Guild"] = "Last Watch", ["SeeYouSoon"] = "See You Soon", ["ChatScribe"] = "Chat Scribe" }
 local MAX_MINE, MAX_OTHER = 100, 30
+local MAX_TRAIL = 150   -- lines of recent activity kept per add-on
 
 if (R.version or 0) <= VERSION then
   R.version = VERSION
@@ -82,6 +89,7 @@ if (R.version or 0) <= VERSION then
       if old.addon == e.addon and old.msg == e.msg then
         -- the same error reported twice at once (once caught, once by the game) is one time, not two
         if not (old.lastAt and e.at and math.abs(e.at - old.lastAt) < 1) then old.count = (old.count or 1) + 1 end
+        old.seen = nil   -- it happened again, so it's news again
         old.last, old.lastAt = e.first, e.at
         old.stack = old.stack ~= "" and old.stack or e.stack
         return
@@ -131,6 +139,33 @@ if (R.version or 0) <= VERSION then
     return ok
   end
 
+  -- Recent activity (each add-on's debug log lines), saved with the errors so the lead-up to a problem is kept.
+  R.pendTrail = R.pendTrail or {}
+  function R.Note(addon, text)
+    if not addon or not R.mine[addon] then return end
+    local line = tostring(text or ""):gsub("|", "/"):sub(1, 300)
+    if not line:find("^%d%d%-%d%d ") and not line:find("^%d%d:%d%d") then line = Stamp() .. "  " .. line end
+    local t = Store(addon)
+    if not t then
+      local q = R.pendTrail[addon] or {}; R.pendTrail[addon] = q
+      q[#q + 1] = line; if #q > MAX_TRAIL then table.remove(q, 1) end
+      return
+    end
+    t.trail = t.trail or {}
+    local tr = t.trail
+    tr[#tr + 1] = line
+    while #tr > MAX_TRAIL do table.remove(tr, 1) end
+  end
+
+  -- How many of your add-ons' errors haven't been looked at yet, and from which add-ons.
+  function R.Unseen()
+    local n, from = 0, {}
+    for _, e in ipairs(R.All()) do
+      if not e.notMine and not e.seen then n = n + 1; from[R.Nice(e.addon)] = true end
+    end
+    return n, from
+  end
+
   -- Everything recorded, newest first: { addon, entry }.
   function R.All()
     local out = {}
@@ -149,7 +184,7 @@ if (R.version or 0) <= VERSION then
   function R.ClearAll()
     for _, owner in ipairs(R.order) do
       local t = Store(owner)
-      if t then t.list = {} end
+      if t then t.list = {}; t.trail = {} end
     end
     R.pending, R.toasted, R.newCount, R.newFrom = {}, {}, 0, {}
   end
@@ -161,6 +196,8 @@ if (R.version or 0) <= VERSION then
       if owner and R.loaded[owner] then Put(owner, p.e) else keep[#keep + 1] = p end
     end
     R.pending = keep
+    local q = R.pendTrail and R.pendTrail[addon]
+    if q then R.pendTrail[addon] = nil; for _, line in ipairs(q) do R.Note(addon, line) end end
     local t = Store(addon)
     if t then
       local game = GetBuildInfo and select(1, GetBuildInfo()) or "?"
@@ -220,12 +257,15 @@ if (R.version or 0) <= VERSION then
       t.text:SetJustifyH("LEFT")
       local show = Button(t, "Show errors", 110, function() t:Hide(); R.Open() end)
       show:SetPoint("BOTTOMRIGHT", -96, 10)
-      local ok = Button(t, "OK", 76, function() t:Hide() end)
+      local ok = Button(t, "OK", 76, function() t:Hide(); for _, e in ipairs(R.All()) do if not e.notMine then e.seen = true end end end)
       ok:SetPoint("BOTTOMRIGHT", -12, 10)
       R.toast = t
     end
     local who = Names()
-    if R.newCount <= 1 then
+    if R.fromLastTime then
+      R.fromLastTime = nil
+      t.text:SetText("|cffffd100" .. R.newCount .. (R.newCount == 1 and " error" or " errors") .. "|r from last time (" .. who .. ")\nwere saved and haven't been looked at yet.")
+    elseif R.newCount <= 1 then
       t.text:SetText("|cffffd100" .. who .. "|r ran into an error.\nIt's saved, so it can be fixed.")
     else
       t.text:SetText("|cffffd100" .. R.newCount .. " new errors|r (" .. who .. ").\nAll saved, so they can be fixed.")
@@ -236,10 +276,10 @@ if (R.version or 0) <= VERSION then
   local function Report()
     local lines = {}
     local all = R.All()
-    if #all == 0 then return "No errors saved. Everything's running clean." end
     local game = GetBuildInfo and select(1, GetBuildInfo()) or "?"
     lines[#lines + 1] = "Errors saved by Dave's add-ons (game version " .. game .. ", " .. date("%Y-%m-%d %H:%M") .. ")"
     lines[#lines + 1] = ""
+    if #all == 0 then lines[#lines + 1] = "No errors saved. Everything's running clean."; lines[#lines + 1] = "" end
     for _, e in ipairs(all) do
       local head = R.Nice(e.addon) .. (e.version and (" " .. e.version) or "")
         .. (e.notMine and "  (not yours)" or "")
@@ -250,6 +290,16 @@ if (R.version or 0) <= VERSION then
       lines[#lines + 1] = e.msg
       if e.stack and e.stack ~= "" then lines[#lines + 1] = e.stack end
       lines[#lines + 1] = ""
+    end
+    -- What each add-on was doing just before (its last 30 log lines).
+    for _, owner in ipairs(R.order) do
+      local t = Store(owner)
+      local tr = t and t.trail
+      if tr and #tr > 0 then
+        lines[#lines + 1] = "Recent activity: " .. R.Nice(owner) .. " " .. (AddonVersion(owner) or "")
+        for i = math.max(1, #tr - 29), #tr do lines[#lines + 1] = "  " .. tr[i] end
+        lines[#lines + 1] = ""
+      end
     end
     return (table.concat(lines, "\n"):gsub("|", "||"))
   end
@@ -325,6 +375,7 @@ if (R.version or 0) <= VERSION then
       R.window = w
     end
     R.newCount, R.newFrom = 0, {}
+    for _, e in ipairs(R.All()) do e.seen = true end
     if R.toast then R.toast:Hide() end
     w:Show()
     R.Fill()
@@ -361,6 +412,55 @@ if (R.version or 0) <= VERSION then
       end
     end)
   end
+end
+
+-- Version 2: at login, a notice about errors not looked at yet; an Options > AddOns page with a button;
+-- and a line in each add-on's activity when you log in and out. Set up once, by whichever copy gets here first.
+if not R.loginHooked and CreateFrame then
+  R.loginHooked = true
+  local f = CreateFrame("Frame")
+  f:RegisterEvent("PLAYER_LOGIN")
+  f:RegisterEvent("PLAYER_LOGOUT")
+  f:SetScript("OnEvent", function(_, event)
+    local X = _G.DevVulxErrors
+    if event == "PLAYER_LOGOUT" then
+      for _, a in ipairs(X.order) do pcall(X.Note, a, "--- logged out (saved)") end
+      return
+    end
+    local game = GetBuildInfo and select(1, GetBuildInfo()) or "?"
+    for _, a in ipairs(X.order) do pcall(X.Note, a, "--- logged in, game " .. game) end
+    -- The options page: Escape > Options > AddOns > Add-on errors.
+    pcall(function()
+      if X.panel or not (Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory) then return end
+      local p = CreateFrame("Frame")
+      local title = p:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+      title:SetPoint("TOPLEFT", 16, -16); title:SetText("Add-on errors")
+      local txt = p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+      txt:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10); txt:SetWidth(560); txt:SetJustifyH("LEFT")
+      txt:SetText("Last Watch, Tendwell, Stashwise, Handiwork, See You Soon and Chat Scribe save every error they hit, "
+        .. "with what each add-on was doing just before. It's kept when you log out, exit the game or reload.\n\n"
+        .. "Click the button to see them. Copy all puts it all in one box to paste to Claude.")
+      local b = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
+      b:SetSize(160, 26); b:SetPoint("TOPLEFT", txt, "BOTTOMLEFT", 0, -16); b:SetText("Show errors")
+      b:SetScript("OnClick", function() if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end; _G.DevVulxErrors.Open() end)
+      p.count = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      p.count:SetPoint("LEFT", b, "RIGHT", 12, 0)
+      p:SetScript("OnShow", function()
+        local n = #_G.DevVulxErrors.All()
+        p.count:SetText(n == 0 and "|cff7fdc7fNo errors saved.|r" or (n .. (n == 1 and " error saved." or " errors saved.")))
+      end)
+      local cat = Settings.RegisterCanvasLayoutCategory(p, "Add-on errors")
+      Settings.RegisterAddOnCategory(cat)
+      X.panel = p
+    end)
+    -- Errors from an earlier session nobody has looked at yet: say so once, a little after login.
+    if C_Timer then C_Timer.After(10, function()
+      local Y = _G.DevVulxErrors
+      if not (Y.Unseen and Y.Toast) or (Y.toast and Y.toast:IsShown()) then return end
+      local n, from = Y.Unseen()
+      if n > 0 then Y.newCount, Y.newFrom, Y.fromLastTime = n, from, true; pcall(Y.Toast) end
+    end) end
+  end)
 end
 
 -- For the add-ons' own catchers: DevVulxErrors.Caught("Stashwise", err)
