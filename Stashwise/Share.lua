@@ -53,9 +53,12 @@ function ns:Partners() return self.db.partners or {} end
 ---------------------------------------------------------------------------
 local queue, sending = {}, false
 
+local whispered = {}   -- lower-case name -> time Stashwise last sent them a hidden whisper
+
 local function RawSend(msg, target)
     if not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then return false, "no add-on messages" end
     local channel = (target == "GUILD") and "GUILD" or "WHISPER"
+    if channel == "WHISPER" and target then whispered[tostring(target):lower()] = GetTime() end
     local ok, res = pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, channel, channel == "WHISPER" and target or nil)
     if not ok then return false, tostring(res) end
     local R = Enum and Enum.SendAddonMessageResult
@@ -94,6 +97,36 @@ local function Send(msg, to)
     if not to then return end
     queue[#queue + 1] = { msg = msg, to = to }
     if not sending then Pump() end
+end
+
+-- When the game says someone isn't online and Stashwise is what just whispered them:
+-- drop anything else queued for them and keep the error line out of chat.
+local notFound
+if type(ERR_CHAT_PLAYER_NOT_FOUND_S) == "string" then
+    notFound = "^" .. ERR_CHAT_PLAYER_NOT_FOUND_S:gsub("([%^%$%(%)%%%.%[%]%*%+%-%?])", "%%%1"):gsub("%%%%s", "(.+)") .. "$"
+end
+local function Unreachable(text)
+    if not notFound or type(text) ~= "string" then return nil end
+    local name = text:match(notFound)
+    if not name then return nil end
+    local low = Short(name):lower()
+    local t = whispered[low]
+    if not t or GetTime() - t > 15 then return nil end   -- not ours: leave the line alone
+    local dropped = 0
+    for i = #queue, 1, -1 do
+        local to = queue[i].to
+        if to and to ~= "GUILD" and tostring(to):lower() == low then table.remove(queue, i); dropped = dropped + 1 end
+    end
+    return name, dropped
+end
+if ChatFrame_AddMessageEventFilter then
+    ChatFrame_AddMessageEventFilter("CHAT_MSG_SYSTEM", function(_, _, text)
+        local ok, name, dropped = pcall(Unreachable, text)
+        if ok and name then
+            ns:Debug("share", "%s isn't reachable; hid the game's message and dropped %d queued", name, dropped or 0)
+            return true
+        end
+    end)
 end
 
 ---------------------------------------------------------------------------
@@ -558,7 +591,7 @@ end
 
 ---------------------------------------------------------------------------
 -- Who's around with Stashwise (so nobody has to type a name)
---   AV  "I run Stashwise" (to the guild, and to online friends)
+--   AV  "I run Stashwise" (to the guild only, since 0.4.5)
 --   AR  the reply, so both sides know about each other
 ---------------------------------------------------------------------------
 S.available = {}   -- short name -> { label, acc, t, how }
@@ -575,18 +608,11 @@ function ns:Announce()
     local acc, label = MyAccount()
     local msg = "AV:" .. acc .. ":" .. Clean(label)
     lastAnnounce = time()
+    -- 0.4.5: guild only. It used to whisper every online friend and Battle.net friend too,
+    -- which put "No player named ... is currently playing" in chat whenever one couldn't be
+    -- reached (Horde, another version of WoW, or already logged off). Anyone outside the
+    -- guild you add by typing their name.
     if IsInGuild and IsInGuild() then Send(msg, "GUILD") end
-    local n = 0
-    local guild = {}
-    if IsInGuild and IsInGuild() and GetNumGuildMembers and GetGuildRosterInfo then
-        for i = 1, (GetNumGuildMembers() or 0) do
-            local name = GetGuildRosterInfo(i)
-            if name then guild[Short(name):lower()] = true end
-        end
-    end
-    for low, name in pairs(OnlineNames()) do
-        if not guild[low] and n < 20 then n = n + 1; Send(msg, name) end
-    end
 end
 
 -- People online with Stashwise you're not sharing with yet, newest first.
@@ -614,7 +640,7 @@ ns:On("CHAT_MSG_ADDON", "share", function(_, prefix, msg, channel, sender)
         local acc, label = msg:match("^A.:([^:]*):?(.*)$")
         NoteAvailable(sender, acc, label or "", channel == "GUILD" and "guild" or "friend")
         local s = Short(sender)
-        if msg:sub(1, 2) == "AV" and s and (not replied[s] or time() - replied[s] > 60) then
+        if msg:sub(1, 2) == "AV" and channel == "GUILD" and s and (not replied[s] or time() - replied[s] > 60) then
             replied[s] = time()
             local myAcc, myLabel = MyAccount()
             Send("AR:" .. myAcc .. ":" .. Clean(myLabel), s)

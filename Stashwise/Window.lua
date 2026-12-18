@@ -676,8 +676,8 @@ builders.sharing = function(page)
     avail:SetPoint("RIGHT", -4, 0)
     avail:SetHeight(24 * 3 + 2)
 
-    -- Fallback: someone who isn't in your guild or friends list
-    local lbl = UI.Text(page, "GameFontDisableSmall", "Not listed? Type the character they're on:")
+    -- Fallback: someone who isn't in your guild
+    local lbl = UI.Text(page, "GameFontDisableSmall", "Not in your guild? Type the character they're on:")
     lbl:SetPoint("TOPLEFT", 10, -150)
     local box = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
     box:SetSize(140, 20)
@@ -691,7 +691,7 @@ builders.sharing = function(page)
     box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     local find = UI.Button(page, "Look again", 90, 20, function()
         ns:Announce()
-        status:SetText("|cffaaaaaaLooking... anyone online with Stashwise shows up in a few seconds.|r")
+        status:SetText("|cffaaaaaaLooking... guildmates online with Stashwise show up in a few seconds.|r")
     end)
     find:SetPoint("LEFT", share, "RIGHT", 6, 0)
 
@@ -784,7 +784,7 @@ builders.sharing = function(page)
     function page:Refresh()
         if not meBox:HasFocus() then meBox:SetText(ns.db.shareLabel or "") end
         local av = ns:AvailableToShare()
-        if #av == 0 then av[1] = { empty = true, text = "Nobody else yet. Guildmates and friends who run Stashwise show up here when they're online." } end
+        if #av == 0 then av[1] = { empty = true, text = "Nobody else yet. Guildmates who run Stashwise show up here when they're online. Anyone else: type their name above." } end
         avail:SetItems(av)
         local items = {}
         for acc, p in pairs(ns:Partners()) do items[#items + 1] = { acc = acc, p = p } end
