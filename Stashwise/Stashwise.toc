@@ -2,12 +2,13 @@
 ## Title: Stashwise
 ## Notes: Every character's bags, bank and mail in one place. Flags quest items and crafting materials your other characters already hold.
 ## Author: Dave
-## Version: 0.4.5
+## Version: 0.4.6
 ## IconTexture: Interface\Icons\INV_Misc_Bag_10
 ## AddonCompartmentFunc: Stashwise_OnAddonCompartmentClick
-## SavedVariables: StashwiseDB
+## SavedVariables: StashwiseDB, StashwiseErrors
 ## OptionalDeps: Auctionator
 
+ErrorRecorder.lua
 Core.lua
 Data.lua
 API.lua

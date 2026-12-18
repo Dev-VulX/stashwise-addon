@@ -53,3 +53,7 @@ Open the **Debug** tab and press **Run self-test**. Every check says OK or NO wi
 - Rested XP is an estimate based on the classic rule (in an inn, 5% of a level every 8 hours, up to 150%).
 - Sharing only updates while you're both online. In between, you see what their characters had the last time you were both on.
 - The upgrade check compares item level, so it's a pointer, not a stat-weight verdict.
+
+## Errors get saved
+
+An error recorder ships in all of Dave's add-ons (Last Watch, Tendwell, Stashwise, Handiwork, See You Soon, Chat Scribe). Any error one of them hits is saved with the add-on, version, message, where it happened and how often, in that add-on's own file in `WTF\Account\<account>\SavedVariables`. The first time a new error happens, a small notice pops up with a **Show errors** button; the window has **Copy all** to paste the list somewhere.
