@@ -492,11 +492,6 @@ local function MakeWindow()
     if ReloadUI then ReloadUI() end
   end, "Reloads the game so it writes the report into your saved files. Then attach one of them to the chat.")
   f.save:SetPoint("LEFT", f.run, "RIGHT", 8, 0)
-  f.copy = Button(f, "Select all", 110, function()
-    f.shown = C.run and C.run.finished and (C.run.text or C.ReportText(C.run, false)) or f.box:GetText()
-    f.box:SetText(f.shown); f.box:SetFocus(); f.box:HighlightText()
-  end, "Selects the whole report (plain text). Then press Ctrl+C to copy it.")
-  f.copy:SetPoint("BOTTOMRIGHT", -18, 18)
   f.last = Button(f, "Last saved report", 150, function()
     for _, s in ipairs(C.suites) do
       local st = Call(s.store)
@@ -504,7 +499,7 @@ local function MakeWindow()
     end
     f.shown = "No checkup has been saved yet."; f.box:SetText(f.shown)
   end, "Shows the report from the last checkup that was saved (before your last reload).")
-  f.last:SetPoint("RIGHT", f.copy, "LEFT", -8, 0)
+  f.last:SetPoint("BOTTOMRIGHT", -18, 18)
 
   f:SetScript("OnShow", function()
     C.unseen = 0
@@ -553,10 +548,9 @@ function C.Refresh()
   local running = C.Running()
   f.run.label:SetText(running and "Stop" or "Test all")
   f.save:SetEnabledLook(not running)
-  f.copy:SetEnabledLook(true)
   local run = C.run
   if run and run.finished then
-    f.shown = C.ReportText(run, true)
+    f.shown = run.text or C.ReportText(run, false)
     f.box:SetText(f.shown)
     f.scroll:SetVerticalScroll(0)
   elseif run then

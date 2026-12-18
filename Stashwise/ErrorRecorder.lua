@@ -21,7 +21,7 @@
 -- Whichever copy loads first sets things up; the others just add their add-on to the list.
 
 local ADDON = ...
-local VERSION = 2
+local VERSION = 3
 
 local R = _G.DevVulxErrors
 if type(R) ~= "table" then
@@ -345,7 +345,7 @@ if (R.version or 0) <= VERSION then
       help:SetPoint("RIGHT", -16, 0)
       help:SetJustifyH("LEFT")
       help:SetText("These are also saved in each add-on's file in WTF\\Account\\(your account)\\SavedVariables. "
-        .. "To send them: press Copy all, then Ctrl+C, and paste it to Claude.")
+        .. "To send them: click in the box, press Ctrl+A, then Ctrl+C, and paste it to Claude.")
 
       local scroll = CreateFrame("ScrollFrame", "DevVulxErrorScroll", w, "UIPanelScrollFrameTemplate")
       scroll:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -10)
@@ -360,15 +360,13 @@ if (R.version or 0) <= VERSION then
       scroll:SetScrollChild(box)
       w.box = box
 
-      local copy = Button(w, "Copy all", 100, function() box:SetFocus(); box:HighlightText() end)
-      copy:SetPoint("BOTTOMLEFT", 14, 14)
       local clear = Button(w, "Clear all", 100, function()
         if w.confirm then w.confirm = nil; R.ClearAll(); R.Fill(); w.clear:SetText("Clear all"); return end
         w.confirm = true
         w.clear:SetText("Sure? Click")
         C_Timer.After(4, function() if w.confirm then w.confirm = nil; w.clear:SetText("Clear all") end end)
       end)
-      clear:SetPoint("LEFT", copy, "RIGHT", 8, 0)
+      clear:SetPoint("BOTTOMLEFT", 14, 14)
       w.clear = clear
       local done = Button(w, "Close", 90, function() w:Hide() end)
       done:SetPoint("BOTTOMRIGHT", -14, 14)
@@ -439,7 +437,7 @@ if not R.loginHooked and CreateFrame then
       txt:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10); txt:SetWidth(560); txt:SetJustifyH("LEFT")
       txt:SetText("Last Watch, Tendwell, Stashwise, Handiwork, See You Soon and Chat Scribe save every error they hit, "
         .. "with what each add-on was doing just before. It's kept when you log out, exit the game or reload.\n\n"
-        .. "Click the button to see them. Copy all puts it all in one box to paste to Claude.")
+        .. "Click the button to see them. Click in the box, press Ctrl+A, then Ctrl+C to copy them for Claude.")
       local b = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
       b:SetSize(160, 26); b:SetPoint("TOPLEFT", txt, "BOTTOMLEFT", 0, -16); b:SetText("Show errors")
       b:SetScript("OnClick", function() if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end; _G.DevVulxErrors.Open() end)
