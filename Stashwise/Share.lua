@@ -455,9 +455,30 @@ local handlers = {}
 handlers.PQ = function(sender, acc, label, names)
     if not acc then return end
     local known = ns:Partners()[acc]
-    if known then -- already paired: just accept again
-        AddPartner(acc, label, sender, names)
-        Send("PA:" .. MyAccount() .. ":" .. Clean(ns.db.shareLabel) .. ":" .. MyNames(), Short(sender))
+    if known then
+        -- 0.5.0: an ID alone isn't proof. Anyone in the guild can hear a sharing ID, so a request
+        -- carrying a partner's ID is only taken without asking when it comes from a character
+        -- already known to be theirs. A new character name gets the question first.
+        local me = (Short(sender) or ""):lower()
+        local isTheirs = false
+        for n in pairs(known.names or {}) do if n:lower() == me then isTheirs = true end end
+        if isTheirs then
+            AddPartner(acc, label, sender, nil)
+            Send("PA:" .. MyAccount() .. ":" .. Clean(ns.db.shareLabel) .. ":" .. MyNames(), Short(sender))
+            return
+        end
+        ns:Info("share", "%s asked to join your share with %s; asking you first.", Short(sender) or "?", known.label or acc)
+        Confirm("New character for " .. (known.label or "a partner") .. "?",
+            string.format("|cffffd100%s|r says it belongs to |cffffd100%s|r, who you already share with. Only say yes if you know it's really them. If not, they'd see your bags, bank, mail and gold.",
+                Short(sender), known.label or "your partner"),
+            function()
+                AddPartner(acc, label, sender, nil)
+                Send("PA:" .. MyAccount() .. ":" .. Clean(ns.db.shareLabel) .. ":" .. MyNames(), Short(sender))
+                C_Timer.After(1, function() ns:SyncPartner(acc) end)
+                ns:Info("share", "Added %s to %s.", Short(sender), known.label or acc)
+                ns:Changed("share")
+            end,
+            function() Send("PN:" .. MyAccount(), Short(sender)) end)
         return
     end
     Confirm("Share Stashwise?",
@@ -478,7 +499,16 @@ handlers.PA = function(sender, acc, label, names)
     local key = (Short(sender) or ""):lower()
     local asked = S.pendingPair[key]
     if not asked or time() - asked > 300 then
-        if not ns:Partners()[acc] then return end -- nobody asked; ignore
+        -- Nobody asked: only an existing partner's own character may send this (0.5.0).
+        local p = ns:Partners()[acc]
+        if not p then return end
+        local mine = false
+        for n in pairs(p.names or {}) do if n:lower() == key then mine = true end end
+        if not mine then
+            ns:Debug("share", "Ignored a 'yes, let's share' from %s that nobody asked for.", Short(sender) or "?")
+            return
+        end
+        names = nil -- don't take new names from an answer nobody asked for
     end
     S.pendingPair[key] = nil
     AddPartner(acc, label, sender, names)

@@ -4,7 +4,13 @@ ns = ns or {}
 Stashwise = ns
 
 ns.name = "Stashwise"
-ns.version = "0.4.7"
+-- Read from the .toc so the log, the report and the errors list always agree (0.5.0).
+do
+    local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    local ok, v = false, nil
+    if get then ok, v = pcall(get, ADDON or "Stashwise", "Version") end
+    ns.version = (ok and type(v) == "string" and v ~= "") and v or "?"
+end
 
 ---------------------------------------------------------------------------
 -- Logging. Everything worth knowing goes here so the Debug tab can show it
