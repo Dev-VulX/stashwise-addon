@@ -46,8 +46,9 @@ function ns.RunSelfTest()
     check("Craft panel", ns.craftAdapter ~= nil, ns.craftAdapter and ("attached to " .. ns.craftAdapter)
         or "open a profession window, then run this again", true)
     check("Auctionator prices", ns.HasAuctionator(), ns.HasAuctionator() and "connected" or "not installed (optional)", true)
+    check("BetterBags", not ns.BB.Addon() or (ns.BB.Backpack() ~= nil and ns.BB.guarded == true), ns.BB.Status(), not ns.BB.Addon())
     check("Backpack tab", ns.backpackHooked, ns.backpackAnchor and ("on " .. ns.backpackAnchor) or "opens with your bags", true)
-    check("Bank full-stacks button", ns.bankButtonAnchor ~= nil, ns.bankButtonAnchor and "on Blizzard's bank window"
+    check("Bank full-stacks button", ns.bankButtonAnchor ~= nil, ns.bankButtonAnchor and ("on " .. ns.bankButtonAnchor)
         or "appears when you open your bank", true)
     local np = ns.CountKeys(ns.db.partners or {})
     check("Sharing", has("C_ChatInfo.SendAddonMessage"), np == 0 and "not sharing with anyone (optional)"

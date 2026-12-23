@@ -26,6 +26,7 @@ local function QuestItemSet()
     end
     return set
 end
+ns.QuestItemSet = QuestItemSet
 
 function ns:KeptGreysInBags()
     local out, seen = {}, {}
@@ -51,8 +52,6 @@ local bar
 local function BuildBar(parent)
     local f = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     f:SetHeight(44)
-    f:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", 0, -2)
-    f:SetPoint("TOPRIGHT", parent, "BOTTOMRIGHT", 0, -2)
     if f.SetBackdrop then
         f:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
             edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 12,
@@ -67,6 +66,21 @@ local function BuildBar(parent)
     return f
 end
 
+-- Under Blizzard's vendor window. BetterBags' vendor can be as tall as the screen, so there it goes at
+-- the top middle, clear of the vendor on one side and your bags on the other.
+local function PlaceBar(f, parent, better)
+    f:SetParent(parent)
+    f:ClearAllPoints()
+    if better then
+        f:SetFrameStrata("HIGH")
+        f:SetWidth(360)
+        f:SetPoint("TOP", UIParent, "TOP", 0, -120)
+    else
+        f:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", 0, -2)
+        f:SetPoint("TOPRIGHT", parent, "BOTTOMRIGHT", 0, -2)
+    end
+end
+
 ns:On("MERCHANT_SHOW", "junk", function()
     if not ns.db.settings.junkGuard or not MerchantFrame then return end
     C_Timer.After(0.2, function()
@@ -76,7 +90,10 @@ ns:On("MERCHANT_SHOW", "junk", function()
                 if bar then bar:Hide() end
                 return
             end
-            bar = bar or BuildBar(MerchantFrame)
+            local vendor = ns.BB.Vendor()
+            if vendor and not vendor:IsShown() then vendor = nil end
+            bar = bar or BuildBar(vendor or MerchantFrame)
+            PlaceBar(bar, vendor or MerchantFrame, vendor ~= nil)
             local names = {}
             for i, e in ipairs(list) do
                 if i > 4 then names[#names + 1] = "..."; break end

@@ -125,7 +125,7 @@ function ns.BankFullStacks()
 end
 
 ---------------------------------------------------------------------------
--- Button: a tab sitting on top of Blizzard's bank window.
+-- Button: a tab sitting on top of the bank window (Blizzard's or BetterBags').
 ---------------------------------------------------------------------------
 local function Build(parent)
     local b = CreateFrame("Button", "StashwiseBankButton", parent, "BackdropTemplate")
@@ -174,17 +174,23 @@ function ns.UpdateBankButton()
 end
 
 local function Attach()
-    local bank = BankFrame
+    local better = ns.BB.Bank()
+    local bank = better or BankFrame
     if not bank then
-        ns:Warn("bank", "Couldn't find Blizzard's bank window for the full-stacks button.")
+        ns:Warn("bank", "Couldn't find a bank window for the full-stacks button.")
         return
     end
     button = button or Build(bank)
     button:SetParent(bank)
     button:SetFrameLevel(bank:GetFrameLevel() + 10)
-    button:ClearAllPoints()
-    button:SetPoint("BOTTOMLEFT", bank, "TOPLEFT", 60, -2)
-    ns.bankButtonAnchor = "BankFrame"
+    if better then
+        ns.BB.Place(button, bank, "LEFT", 10)
+    else
+        ns.BB.Unplace(button)
+        button:ClearAllPoints()
+        button:SetPoint("BOTTOMLEFT", bank, "TOPLEFT", 60, -2)
+    end
+    ns.bankButtonAnchor = better and "BetterBags' bank window" or "Blizzard's bank window"
     ns.UpdateBankButton()
 end
 

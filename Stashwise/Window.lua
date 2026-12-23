@@ -813,7 +813,7 @@ builders.settings = function(page)
         { "questLogMarks", "Bag mark in the quest log", "A small bag next to quests whose items are stored on your characters." },
         { "craftPanel", "Panel beside the profession window", "Counts with everyone's materials, what's missing, and profit." },
         { "recipeTips", "Recipe tips on tooltips", "Recipe scrolls say which of your characters should learn them; crafted items say who can make them." },
-        { "junkGuard", "Warn at vendors about grey items you're keeping", "Sell All Junk sells every grey item; this warns you first." },
+        { "junkGuard", "Warn at vendors about grey items you're keeping", "Sell All Junk sells every grey item; this warns you first. With BetterBags, its Auto Sell also skips anything you're keeping." },
         { "upgradeWhites", "Include white (common) gear in upgrades", "Useful at low levels; noisy later." },
         { "minimap", "Minimap button", nil, function(v) if ns.minimapButton then ns.minimapButton:SetShown(v) end end },
         { "backpackButton", "Stashwise tab on your backpack", nil, function() if ns.UpdateBackpackButton then ns.UpdateBackpackButton() end end },
@@ -1063,6 +1063,8 @@ local function BuildBagTab()
 end
 
 local function VisibleBag()
+    local better = ns.BB.Backpack()
+    if better then return better:IsShown() and better or nil, true end
     local combined = ContainerFrameCombinedBags
     if combined and combined:IsShown() then return combined end
     local one = ContainerFrame1
@@ -1071,7 +1073,7 @@ end
 
 function ns.UpdateBackpackButton()
     if not ns.db then return end
-    local bag = VisibleBag()
+    local bag, better = VisibleBag()
     if not bag or not ns.db.settings.backpackButton then
         if bagTab then bagTab:Hide() end
         return
@@ -1080,10 +1082,15 @@ function ns.UpdateBackpackButton()
     bagTab:SetParent(bag)
     bagTab:SetFrameStrata(bag:GetFrameStrata())
     bagTab:SetFrameLevel(bag:GetFrameLevel() + 10)
-    bagTab:ClearAllPoints()
-    bagTab:SetPoint("BOTTOMRIGHT", bag, "TOPRIGHT", -10, -2)
+    if better then
+        ns.BB.Place(bagTab, bag, "RIGHT", -10)
+    else
+        ns.BB.Unplace(bagTab)
+        bagTab:ClearAllPoints()
+        bagTab:SetPoint("BOTTOMRIGHT", bag, "TOPRIGHT", -10, -2)
+    end
     bagTab:Show()
-    ns.backpackAnchor = bag:GetName() or "bag"
+    ns.backpackAnchor = bag:GetName() or (better and "BetterBags" or "bag")
 end
 
 ns:WhenReady(function()
@@ -1097,8 +1104,8 @@ ns:WhenReady(function()
     end
     local any = hook(ContainerFrameCombinedBags)
     any = hook(ContainerFrame1) or any
-    ns.backpackHooked = any and true or false
-    if not any then ns:Warn("bagtab", "Couldn't find Blizzard's backpack window; use the minimap button instead.") end
+    ns.backpackHooked = (any or ns.backpackHooked) and true or false
+    if not ns.backpackHooked then ns:Warn("bagtab", "Couldn't find Blizzard's backpack window; use the minimap button instead.") end
 end)
 
 ---------------------------------------------------------------------------

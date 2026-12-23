@@ -102,6 +102,11 @@ local function Steps()
     return #results .. " checks fine"
   end)
   Add("Report builds", function() return #ns.BuildReport() .. " characters" end)
+  Add("BetterBags", function()
+    if not ns.BB.Addon() then return "SKIP", "not installed" end
+    if not ns.BB.Backpack() then return false, ns.BB.Status() end
+    return ns.BB.Status()
+  end)
   Add("Backpack tab", function() ns.UpdateBackpackButton() end)
   Add("Bank full-stacks button", function() ns.UpdateBankButton() end)
   Add("Window opens", function()

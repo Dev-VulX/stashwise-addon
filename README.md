@@ -1,6 +1,6 @@
 # Stashwise
 
-Every character's bags, bank and mail in one place, for World of Warcraft: Forever. It works with Blizzard's own bags, bank, quest log and profession windows instead of replacing them.
+Every character's bags, bank and mail in one place, for World of Warcraft: Forever. It works with Blizzard's own bags or BetterBags, and with Blizzard's bank, quest log and profession windows instead of replacing them.
 
 ## Install
 
@@ -37,6 +37,10 @@ Log in once and open the bank once. The game only lets add-ons read a bank while
   - **Sharing:** guildmates who are online with Stashwise are listed; press **Share** next to one. (Someone outside your guild? Type their character's name instead.) Set the name they see you as, sync now, stop sharing, choose whether their items count in quests and crafting, and see the requests they've sent you.
   - **Settings:** turn each feature on or off.
   - **Debug:** a self-test, a log, and a Copy report button.
+
+## With BetterBags
+
+Nothing to set up. The Stashwise tab sits on the BetterBags backpack, and **Bank full stacks** sits on its bank window. If a BetterBags window reaches the top of the screen, they move beside its title. BetterBags' Auto Sell and Destroy skip items you've marked to keep and items your characters' quests need. A sale you start yourself by right-clicking a category title isn't stopped. The Debug tab's self-test has a BetterBags line.
 
 ## Opening it
 
