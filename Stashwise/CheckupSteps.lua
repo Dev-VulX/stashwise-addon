@@ -73,6 +73,17 @@ local function Steps()
     ns.UnitValue(2589)
     return "Linen Cloth vendor " .. tostring(v) .. ", auction " .. (ns.HasAuctionator() and tostring(ah) or "(Auctionator not installed)")
   end)
+  Add("Your auctions (counted, nothing posted)", function()
+    if not ns.AU.ready then return false, ns.AU.status or "not started" end
+    ns:CheckVendorList()
+    return ns:AuctionStatus()
+  end)
+  Add("Auction mail", function()
+    if not Shown(_G.MailFrame) then return "SKIP", "only while a mailbox is open" end
+    local found, new = ns:ReadAuctionMail()
+    return tostring(found or 0) .. " auction letters, " .. tostring(new or 0) .. " new"
+  end)
+  Add("Vendor list items in your bags", function() return #ns:VendorListInBags() .. " kinds of items" end)
   Add("Profession window panel", function()
     local adapter, name = ns.CraftAdapter()
     if not adapter then return "SKIP", "only while a profession window is open" end
@@ -115,7 +126,7 @@ local function Steps()
     if not Shown(_G.StashwiseFrame) then return false, "it didn't open" end
   end, { wait = 0.3 })
   for _, t in ipairs({ { "items", "Items" }, { "chars", "Characters" }, { "quests", "Quests" }, { "recipes", "Recipes" },
-                       { "upgrades", "Upgrades" }, { "worth", "Worth" }, { "sharing", "Sharing" }, { "settings", "Settings" },
+                       { "upgrades", "Upgrades" }, { "worth", "Worth" }, { "auctions", "Auctions" }, { "sharing", "Sharing" }, { "settings", "Settings" },
                        { "debug", "Debug" } }) do
     Add("Tab: " .. t[2], function() ns.OpenTab(t[1]) end, { wait = 0.4 })
   end

@@ -45,6 +45,7 @@ function ns.RunSelfTest()
         (has("GetTradeSkillReagentInfo") and "classic trade skills" or "none found"))
     check("Craft panel", ns.craftAdapter ~= nil, ns.craftAdapter and ("attached to " .. ns.craftAdapter)
         or "open a profession window, then run this again", true)
+    check("Auctions", ns.AU.ready, ns.AU.ready and ns:AuctionStatus() or ns.AU.status or "not started", not ns.AU.ready)
     check("Auctionator prices", ns.HasAuctionator(), ns.HasAuctionator() and "connected" or "not installed (optional)", true)
     check("BetterBags", not ns.BB.Addon() or (ns.BB.Backpack() ~= nil and ns.BB.guarded == true), ns.BB.Status(), not ns.BB.Addon())
     check("Backpack tab", ns.backpackHooked, ns.backpackAnchor and ("on " .. ns.backpackAnchor) or "opens with your bags", true)
@@ -100,6 +101,8 @@ function ns.BuildReport()
         out[#out + 1] = string.format("  shared: %s (%s) %d characters, synced %s", tostring(p.label), acc,
             ns.CountKeys(p.chars or {}), p.lastSync and (ns.Ago(time() - p.lastSync) .. " ago") or "never")
     end
+    out[#out + 1] = ""
+    ns:AuctionReport(out)
     out[#out + 1] = ""
     out[#out + 1] = "Recent log (newest last):"
     local start = math.max(1, #ns.log - 60)

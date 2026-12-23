@@ -82,11 +82,12 @@ local function PlaceBar(f, parent, better)
 end
 
 ns:On("MERCHANT_SHOW", "junk", function()
-    if not ns.db.settings.junkGuard or not MerchantFrame then return end
+    if not (ns.db.settings.junkGuard or ns.db.settings.vendorRemind) or not MerchantFrame then return end
     C_Timer.After(0.2, function()
         ns.Try("junk", function()
-            local list = ns:KeptGreysInBags()
-            if #list == 0 then
+            local list = ns.db.settings.junkGuard and ns:KeptGreysInBags() or {}
+            local sell = ns.db.settings.vendorRemind and ns:VendorListInBags() or {}
+            if #list == 0 and #sell == 0 then
                 if bar then bar:Hide() end
                 return
             end
@@ -99,11 +100,23 @@ ns:On("MERCHANT_SHOW", "junk", function()
                 if i > 4 then names[#names + 1] = "..."; break end
                 names[#names + 1] = (e.link or ns:ItemName(e.id)) .. (e.why == "quest" and " (quest)" or "")
             end
-            bar.text:SetText("|cffff7060Stashwise:|r Sell All Junk would also sell " .. table.concat(names, ", ")
-                .. ". Bank or move them first if you want to keep them.")
+            local lines = {}
+            if #list > 0 then
+                lines[1] = "|cffff7060Stashwise:|r Sell All Junk would also sell " .. table.concat(names, ", ")
+                    .. ". Bank or move them first if you want to keep them."
+            end
+            if #sell > 0 then
+                local what = {}
+                for i, e in ipairs(sell) do
+                    if i > 6 then what[#what + 1] = "and " .. (#sell - 6) .. " more"; break end
+                    what[#what + 1] = (e.link or ns:ItemName(e.id)) .. (e.n > 1 and (" x" .. e.n) or "")
+                end
+                lines[#lines + 1] = "|cff7fb8ffOn your vendor list, sell these here:|r " .. table.concat(what, ", ") .. "."
+            end
+            bar.text:SetText(table.concat(lines, "\n"))
             bar:SetHeight(bar.text:GetStringHeight() + 18)
             bar:Show()
-            ns:Info("junk", "Warned about %d kept grey items at a vendor.", #list)
+            ns:Info("junk", "At a vendor: %d kept grey items, %d on the vendor list.", #list, #sell)
         end)
     end)
 end)

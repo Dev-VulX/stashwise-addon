@@ -5,7 +5,7 @@ local _, ns = ...
 
 local API = {}
 _G.StashwiseAPI = API
-API.VERSION = 2
+API.VERSION = 3
 
 -- Which character is the guild bank (picked on the Settings tab). Returns the saved key or nil.
 function API.GuildBankKey()
@@ -56,6 +56,14 @@ function API.ItemCount(itemID)
         end
     end
     return total, list
+end
+
+-- Items that kept coming back unsold from the auction house. Pass the item's name too for gear
+-- with random stats. Returns nil, or { id, name, tries, each (last asking price for one, copper) }.
+function API.OnVendorList(itemID, name)
+    if not ns.db or not itemID then return nil end
+    local e = ns:OnVendorList(itemID, name)
+    return e and { id = e.id, name = e.name, tries = e.tries, each = e.each } or nil
 end
 
 function API.OpenSettings() if ns.OpenTab then ns.OpenTab("settings") end end

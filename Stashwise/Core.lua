@@ -228,6 +228,9 @@ local DEFAULTS = {
     recipeTips = true,       -- recipe scrolls say which character should learn them; crafted items say who makes them
     shareCount = true,       -- a sharing partner's items count in quest pop-ups and crafting
     shareAsks = true,        -- let sharing partners ask you for items
+    auctionTips = true,      -- auctions on item tooltips
+    vendorAfter = 3,         -- unsold tries in a row before an item goes on the vendor list (0 = never)
+    vendorRemind = true,     -- at a vendor, name the vendor list items in your bags
 }
 
 local function applyDefaults(t, d)
@@ -246,6 +249,8 @@ function ns:InitDB()
     db.asksIn = db.asksIn or {}
     db.itemNames = db.itemNames or {}
     db.protected = db.protected or {}
+    db.vendorList = db.vendorList or {}
+    db.vendorSkip = db.vendorSkip or {}
     db.settings = db.settings or {}
     applyDefaults(db.settings, DEFAULTS)
     db.persist = db.persist or {}

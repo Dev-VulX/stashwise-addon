@@ -53,6 +53,13 @@ end
 
 local function SafeAdd(tooltip, itemID)
     local ok, err = pcall(AddLines, tooltip, itemID)
+    if ok and itemID and ns.db and ns.db.settings.auctionTips then
+        ok, err = pcall(function()
+            local lines = ns:AuctionTipLines(itemID)
+            for _, l in ipairs(lines) do tooltip:AddDoubleLine(l[1], l[2], 1, 1, 1, 1, 1, 1) end
+            if #lines > 0 then tooltip:Show() end
+        end)
+    end
     if ok and itemID and ns.AddRecipeTooltip then ok, err = pcall(ns.AddRecipeTooltip, ns, tooltip, itemID) end
     if not ok and not ns.tooltipErrorLogged then
         ns.tooltipErrorLogged = true

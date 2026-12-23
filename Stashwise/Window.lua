@@ -1,4 +1,4 @@
--- Stashwise: the main window (Items, Characters, Quests, Upgrades, Worth,
+-- Stashwise: the main window (Items, Characters, Quests, Upgrades, Auctions, Worth,
 -- Settings, Debug), the tab on Blizzard's backpack and the minimap button.
 local _, ns = ...
 local UI = ns.UI
@@ -13,6 +13,7 @@ local PAGE_ORDER = {
     { key = "quests", label = "Quests" },
     { key = "recipes", label = "Recipes" },
     { key = "upgrades", label = "Upgrades" },
+    { key = "auctions", label = "Auctions" },
     { key = "worth", label = "Worth" },
     { key = "sharing", label = "Sharing" },
     { key = "settings", label = "Settings" },
@@ -613,6 +614,235 @@ builders.worth = function(page)
 end
 
 ---------------------------------------------------------------------------
+-- Auctions: listed, waiting on mail, didn't sell, vendor list, sold
+---------------------------------------------------------------------------
+local AUCTION_VIEWS = {
+    { key = "listed", label = "Listed" },
+    { key = "ended", label = "Check mail" },
+    { key = "unsold", label = "Didn't sell" },
+    { key = "vendor", label = "Vendor list" },
+    { key = "sold", label = "Sold" },
+}
+local AUCTION_EMPTY = {
+    listed = "Nothing up for sale. Post something, or open the auction house on each character once, and it shows up here.",
+    ended = "Nothing waiting. When an auction's time runs out, it sits here until that character opens a mailbox.",
+    unsold = "Nothing has come back unsold.",
+    vendor = "Nothing here. Things that keep not selling are added by themselves.",
+    sold = "No sales yet.",
+}
+
+builders.auctions = function(page)
+    local state = { view = "listed", char = "ALL", search = "" }
+    local views = {}
+    local who = function() return state.char ~= "ALL" and state.char or nil end
+
+    -- The five lists, with how many are in each
+    local prev
+    for _, v in ipairs(AUCTION_VIEWS) do
+        local b = CreateFrame("Button", nil, page)
+        b:SetSize(140, 40)
+        if prev then b:SetPoint("LEFT", prev, "RIGHT", 6, 0) else b:SetPoint("TOPLEFT", 8, -4) end
+        prev = b
+        local bg = b:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints(); bg:SetColorTexture(1, 1, 1, 0.05)
+        local hl = b:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints(); hl:SetColorTexture(1, 0.82, 0, 0.12)
+        b.sel = b:CreateTexture(nil, "ARTWORK")
+        b.sel:SetPoint("BOTTOMLEFT"); b.sel:SetPoint("BOTTOMRIGHT"); b.sel:SetHeight(2)
+        b.sel:SetColorTexture(1, 0.82, 0, 0.9)
+        b.top = UI.Text(b, "GameFontNormal")
+        b.top:SetPoint("TOP", 0, -6)
+        b.sub = UI.Text(b, "GameFontHighlightSmall")
+        b.sub:SetPoint("BOTTOM", 0, 6)
+        b:SetScript("OnClick", function() state.view = v.key; page:Refresh() end)
+        views[v.key] = b
+    end
+
+    local search = UI.Search(page, 180, function(text)
+        state.search = (text or ""):lower()
+        page:Refresh()
+    end)
+    search:SetPoint("TOPLEFT", 14, -52)
+    local charDrop = UI.Dropdown(page, 160, function()
+        local out = { { text = "All characters", value = "ALL" } }
+        for _, key in ipairs(SortedCharKeys()) do out[#out + 1] = { text = ns:CharLabel(key), value = key } end
+        return out
+    end, function() return state.char end, function(v) state.char = v; page:Refresh() end)
+    charDrop:SetPoint("LEFT", search, "RIGHT", 10, 0)
+
+    local after = UI.Dropdown(page, 130, function()
+        return { { text = "2 tries", value = 2 }, { text = "3 tries", value = 3 }, { text = "4 tries", value = 4 },
+            { text = "5 tries", value = 5 }, { text = "never", value = 0 } }
+    end, function() return ns.db.settings.vendorAfter end, function(v)
+        ns.db.settings.vendorAfter = v
+        ns:CheckVendorList(); page:Refresh()
+    end)
+    after:SetPoint("TOPRIGHT", -10, -52)
+    local afterLbl = UI.Text(page, "GameFontHighlightSmall", "Add things that don't sell after")
+    afterLbl:SetPoint("RIGHT", after, "LEFT", -8, 0)
+
+    local clear
+    clear = UI.Button(page, "Clear this list", 120, 22, function(self)
+        if self.armed == state.view then
+            self.armed = nil
+            self:SetText("Clear this list")
+            ns:ClearAuctions(state.view, who())
+            page:Refresh()
+        else
+            local view = state.view
+            self.armed = view
+            self:SetText("Sure?")
+            C_Timer.After(3, function() if self.armed == view then self.armed = nil; self:SetText("Clear this list") end end)
+        end
+    end)
+    clear:SetPoint("TOPRIGHT", -10, -52)
+
+    -- Column headings
+    local function Head(x, right)
+        local h = UI.Text(page, "GameFontDisableSmall")
+        if right then h:SetPoint("TOPRIGHT", x, -82); h:SetJustifyH("RIGHT") else h:SetPoint("TOPLEFT", x, -82) end
+        return h
+    end
+    local hItem, hWho, hPrice, hEach, hWhen = Head(36), Head(296), Head(-268, true), Head(-160, true), Head(-22, true)
+    hItem:SetText("Item")
+
+    local foot = UI.Text(page, "GameFontNormalSmall")
+    foot:SetPoint("BOTTOMRIGHT", -10, 4)
+    local hint = UI.Text(page, "GameFontDisableSmall")
+    hint:SetPoint("BOTTOMLEFT", 8, 4)
+    hint:SetPoint("RIGHT", foot, "LEFT", -12, 0)
+    hint:SetWordWrap(false)
+
+    local list = UI.List(page, 26, function(row)
+        UI.ItemRowParts(row)
+        row.name:SetWidth(250)
+        row.mid:SetPoint("LEFT", 292, 0)
+        row.mid:SetWidth(110)
+        row.price = UI.Text(row, "GameFontHighlight")
+        row.price:SetPoint("RIGHT", -252, 0)
+        row.price:SetJustifyH("RIGHT")
+        row.each = UI.Text(row, "GameFontHighlightSmall")
+        row.each:SetPoint("RIGHT", -144, 0)
+        row.each:SetJustifyH("RIGHT")
+        row.empty = UI.Text(row, "GameFontHighlight")
+        row.empty:SetPoint("LEFT", 8, 0)
+        row:SetScript("OnClick", function(self, button)
+            local it = self.item
+            if not it or it.empty then return end
+            if button == "RightButton" then
+                if it.v then ns:RemoveFromVendorList(it.v.id, it.v.name)
+                elseif state.view == "unsold" then
+                    if it.id then ns:AddToVendorList(it.id, it.r.name) end
+                elseif state.view ~= "listed" then ns:ForgetAuction(it.key, it.r) end
+                GameTooltip:Hide()
+                page:Refresh()
+            elseif it.id and (IsModifiedClick and IsModifiedClick("CHATLINK") or IsShiftKeyDown()) then
+                local _, link = ns.GetItemInfo(it.link or it.id)
+                UI.InsertLink(it.link or link)
+            end
+        end)
+    end, function(row, it)
+        row.empty:SetShown(it.empty and true or false)
+        for _, k in ipairs({ "icon", "name", "mid", "price", "each", "right" }) do row[k]:SetShown(not it.empty) end
+        if it.empty then row.empty:SetText("|cffaaaaaa" .. it.empty .. "|r"); return end
+        row.icon:SetTexture(it.id and ns.ItemIcon(it.id) or 134400)
+        if it.v then
+            local v = it.v
+            row.name:SetText(UI.QualityName(v.id))
+            if it.shown ~= v.name then row.name:SetText("|cffffffff" .. (v.name or "?") .. "|r") end
+            row.mid:SetText(it.where)
+            row.price:SetText(v.each and ns.FormatMoney(v.each) or "|cffaaaaaa-|r")
+            row.each:SetText(it.vendor and ns.FormatMoney(it.vendor) or "|cffaaaaaa-|r")
+            row.right:SetText((v.tries or 0) > 0 and (v.tries .. " " .. ns.Plural(v.tries, "try", "tries")) or "|cffaaaaaaadded by you|r")
+            return
+        end
+        local r = it.r
+        local label = it.id and UI.QualityName(it.id, it.link) or ("|cffffffff" .. (r.name or "?") .. "|r")
+        row.name:SetText(label .. ((r.n or 1) > 1 and (" |cffaaaaaax" .. r.n .. "|r") or ""))
+        row.mid:SetText(ns:CharLabel(it.key))
+        local price = state.view == "sold" and (r.real or r.price) or r.price
+        row.price:SetText(price and ns.FormatMoney(price) or "|cffaaaaaanot seen|r")
+        if state.view == "sold" then
+            row.each:SetText(r.got and r.paid and ns.FormatMoney(r.got) or "|cffffd100on its way|r")
+        else
+            row.each:SetText(price and ((r.n or 1) > 1 and ns.FormatMoney(price / r.n) or "|cffaaaaaa-|r") or "")
+        end
+        if state.view == "listed" then
+            local left = (r.ends or 0) - time()
+            row.right:SetText(r.ends and ((left < 7200 and "|cffff9060" or "|cffffffff") .. ns.Ago(left) .. " left|r") or "")
+        else
+            row.right:SetText("|cffaaaaaa" .. ns.Ago(time() - (r.done or time())) .. " ago|r")
+        end
+    end)
+    list:SetPoint("TOPLEFT", 4, -98)
+    list:SetPoint("BOTTOMRIGHT", -4, 22)
+
+    local function VendorRows()
+        local out = {}
+        for _, v in pairs(ns.db.vendorList) do
+            local where, held = {}, false
+            for _, h in ipairs(ns:Holders(v.id, false)) do
+                if not (ns.IsPartnerKey and ns.IsPartnerKey(h.key)) and (not who() or who() == h.key) then
+                    held = true
+                    where[#where + 1] = ns:CharLabel(h.key) .. " |cffcccccc" .. h.total .. "|r"
+                end
+            end
+            if (held or not who()) and (state.search == "" or (v.name or ""):lower():find(state.search, 1, true)) then
+                out[#out + 1] = { v = v, id = v.id, held = held, vendor = ns.VendorPrice(v.id), shown = ns:ItemName(v.id),
+                    where = held and table.concat(where, "  ") or "|cffaaaaaanone left|r" }
+            end
+        end
+        table.sort(out, function(a, b)
+            if a.held ~= b.held then return a.held end
+            return (a.v.name or "") < (b.v.name or "")
+        end)
+        return out
+    end
+
+    function page:Refresh()
+        charDrop:Refresh(); after:Refresh()
+        local s, view = state.search, state.view
+        local items, total
+        for _, v in ipairs(AUCTION_VIEWS) do
+            local l, t
+            if v.key == "vendor" then l, t = VendorRows(), nil else l, t = ns:Auctions(v.key, who(), s) end
+            local b = views[v.key]
+            local color = (#l == 0 and "|cff888888") or (v.key == "ended" and "|cffff9060") or "|cffffd100"
+            b.top:SetText(v.label .. "  " .. color .. #l .. "|r")
+            b.sub:SetText(v.key == "vendor" and (#l > 0 and "sell these" or "") or (t > 0 and ns.FormatMoney(t) or ""))
+            b.sel:SetShown(v.key == view)
+            if v.key == view then items, total = l, t end
+        end
+        after:SetShown(view == "vendor"); afterLbl:SetShown(view == "vendor")
+        clear:SetShown((view == "unsold" or view == "sold") and #items > 0)
+        hWho:SetText(view == "vendor" and "Who has it" or "Character")
+        hPrice:SetText(view == "sold" and "Sold for" or view == "vendor" and "Asked, each" or "Asking price")
+        hEach:SetText(view == "sold" and "You got" or view == "vendor" and "Vendor pays, each" or "Each")
+        hWhen:SetText(view == "listed" and "Time" or view == "vendor" and "Didn't sell" or "When")
+        if view == "listed" then
+            local me = ns:Me()
+            hint:SetText(me.lastAuctions and ("Your list was read " .. ns.Ago(time() - me.lastAuctions) .. " ago. Open the auction house to update it.")
+                or "Open the auction house on each character once to fill this in.")
+            foot:SetText(total > 0 and ("If it all sells: " .. ns.FormatMoney(total * (1 - ns.AUCTION_CUT)) .. " after the 5% cut") or "")
+        elseif view == "ended" then
+            hint:SetText("These are over. Open that character's mailbox to see if they sold.   Right-click: remove from this list.")
+            foot:SetText("")
+        elseif view == "unsold" then
+            hint:SetText("Right-click: put it on the vendor list.")
+            foot:SetText("")
+        elseif view == "vendor" then
+            hint:SetText("At a vendor, Stashwise names the ones in your bags.   Right-click: take it off and start its count over.")
+            foot:SetText("")
+        else
+            hint:SetText("\"You got\" is after the auction house's cut, with your deposit back.   Right-click: remove from this list.")
+            foot:SetText(total > 0 and ("Total: " .. ns.FormatMoney(total)) or "")
+        end
+        if #items == 0 then items = { { empty = (s ~= "" or who()) and "Nothing here matches." or AUCTION_EMPTY[view] } } end
+        list:SetItems(items)
+    end
+end
+
+---------------------------------------------------------------------------
 -- Sharing
 ---------------------------------------------------------------------------
 builders.sharing = function(page)
@@ -814,6 +1044,8 @@ builders.settings = function(page)
         { "craftPanel", "Panel beside the profession window", "Counts with everyone's materials, what's missing, and profit." },
         { "recipeTips", "Recipe tips on tooltips", "Recipe scrolls say which of your characters should learn them; crafted items say who can make them." },
         { "junkGuard", "Warn at vendors about grey items you're keeping", "Sell All Junk sells every grey item; this warns you first. With BetterBags, its Auto Sell also skips anything you're keeping." },
+        { "auctionTips", "Auctions on item tooltips", "What you have listed and for how much, how the last one went, and if it's on your vendor list." },
+        { "vendorRemind", "Name vendor list items at vendors", "Under the vendor window, lists what's in your bags from your vendor list. It never sells anything itself." },
         { "upgradeWhites", "Include white (common) gear in upgrades", "Useful at low levels; noisy later." },
         { "minimap", "Minimap button", nil, function(v) if ns.minimapButton then ns.minimapButton:SetShown(v) end end },
         { "backpackButton", "Stashwise tab on your backpack", nil, function() if ns.UpdateBackpackButton then ns.UpdateBackpackButton() end end },
@@ -823,7 +1055,7 @@ builders.settings = function(page)
         local cb = UI.Check(page, d[2], s(d[1]), set(d[1], d[4]), d[3])
         cb:SetPoint("TOPLEFT", 10, y)
         checks[#checks + 1] = cb
-        y = y - 30
+        y = y - 25
     end
     local lbl = UI.Text(page, "GameFontHighlight", "Show upgrades a character can use within")
     lbl:SetPoint("TOPLEFT", 16, y - 6)
@@ -977,7 +1209,7 @@ local function Build()
         label:SetPoint("CENTER")
         label:SetText(def.label)
         t:SetFontString(label)
-        t:SetWidth(label:GetStringWidth() + 26)
+        t:SetWidth(label:GetStringWidth() + 18)
         t:SetPoint("TOPLEFT", x, -28)
         x = x + t:GetWidth() + 2
         local bg = t:CreateTexture(nil, "BACKGROUND")
