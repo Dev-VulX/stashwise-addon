@@ -1,4 +1,4 @@
--- Error recorder, shared by all of Dave's add-ons (Last Watch, Tendwell, Stashwise, Handiwork,
+-- Error recorder, shared by the whole family of add-ons (Last Watch, Tendwell, Stashwise, Handiwork,
 -- See You Soon, Chat Scribe). The same file ships in each one and loads first, so it catches
 -- errors even while the rest of the add-on is still loading.
 --
@@ -21,7 +21,7 @@
 -- Whichever copy loads first sets things up; the others just add their add-on to the list.
 
 local ADDON = ...
-local VERSION = 3
+local VERSION = 4
 
 local R = _G.DevVulxErrors
 if type(R) ~= "table" then
@@ -36,7 +36,7 @@ for k in pairs(MINE) do R.mine[k] = true end
 R.mine[ADDON] = true
 R.svNames[ADDON] = (ADDON:gsub("[^%w]", "")) .. "Errors"   -- e.g. StashwiseErrors, LastWatchGuildErrors
 
-local NICE = { ["LastWatch-Guild"] = "Last Watch", ["SeeYouSoon"] = "See You Soon", ["ChatScribe"] = "Chat Scribe" }
+local NICE = { ["LastWatch-Guild"] = "Last Watch Guild", ["SeeYouSoon"] = "See You Soon", ["ChatScribe"] = "Chat Scribe" }
 local MAX_MINE, MAX_OTHER = 100, 30
 local MAX_TRAIL = 150   -- lines of recent activity kept per add-on
 
@@ -53,7 +53,7 @@ if (R.version or 0) <= VERSION then
   end
 
   -- Which add-on an error came from: the add-on named in the message (where it broke) wins;
-  -- only if the message names none, the stack is searched, one of Dave's beating any other.
+  -- only if the message names none, the stack is searched, one of ours beating any other.
   function R.Whose(...)
     for i = 1, select("#", ...) do
       local text = select(i, ...)
@@ -69,7 +69,7 @@ if (R.version or 0) <= VERSION then
     return nil
   end
 
-  -- The saved table for one of Dave's add-ons (only once the game has loaded its saved data).
+  -- The saved table for one of our add-ons (only once the game has loaded its saved data).
   local function Store(addon)
     local sv = addon and R.svNames[addon]
     if not sv or not R.loaded[addon] then return nil end
@@ -277,7 +277,7 @@ if (R.version or 0) <= VERSION then
     local lines = {}
     local all = R.All()
     local game = GetBuildInfo and select(1, GetBuildInfo()) or "?"
-    lines[#lines + 1] = "Errors saved by Dave's add-ons (game version " .. game .. ", " .. date("%Y-%m-%d %H:%M") .. ")"
+    lines[#lines + 1] = "Errors saved by Last Watch and its sister add-ons (game version " .. game .. ", " .. date("%Y-%m-%d %H:%M") .. ")"
     lines[#lines + 1] = ""
     if #all == 0 then lines[#lines + 1] = "No errors saved. Everything's running clean."; lines[#lines + 1] = "" end
     for _, e in ipairs(all) do
@@ -345,7 +345,7 @@ if (R.version or 0) <= VERSION then
       help:SetPoint("RIGHT", -16, 0)
       help:SetJustifyH("LEFT")
       help:SetText("These are also saved in each add-on's file in WTF\\Account\\(your account)\\SavedVariables. "
-        .. "To send them: click in the box, press Ctrl+A, then Ctrl+C, and paste it to Claude.")
+        .. "To send them: click in the box, press Ctrl+A, then Ctrl+C, and paste it to us on Discord.")
 
       local scroll = CreateFrame("ScrollFrame", "DevVulxErrorScroll", w, "UIPanelScrollFrameTemplate")
       scroll:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -10)
@@ -437,7 +437,7 @@ if not R.loginHooked and CreateFrame then
       txt:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10); txt:SetWidth(560); txt:SetJustifyH("LEFT")
       txt:SetText("Last Watch, Tendwell, Stashwise, Handiwork, See You Soon and Chat Scribe save every error they hit, "
         .. "with what each add-on was doing just before. It's kept when you log out, exit the game or reload.\n\n"
-        .. "Click the button to see them. Click in the box, press Ctrl+A, then Ctrl+C to copy them for Claude.")
+        .. "Click the button to see them. Click in the box, press Ctrl+A, then Ctrl+C to copy them.")
       local b = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
       b:SetSize(160, 26); b:SetPoint("TOPLEFT", txt, "BOTTOMLEFT", 0, -16); b:SetText("Show errors")
       b:SetScript("OnClick", function() if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end; _G.DevVulxErrors.Open() end)

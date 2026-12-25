@@ -106,6 +106,7 @@ local function Steps()
     return "picked: " .. tostring(key or "none") .. ", here now: " .. tostring(API.IsGuildBankHere()) ..
       ", " .. #(API.Characters() or {}) .. " characters" .. (gb and (", " .. #gb.items .. " kinds of items on it") or "")
   end)
+  Add("Sales for other add-ons", function() return #_G.StashwiseAPI.Sales() .. " sales to share" end)
   Add("Self-test", function()
     local results = ns.RunSelfTest()
     local bad = {}

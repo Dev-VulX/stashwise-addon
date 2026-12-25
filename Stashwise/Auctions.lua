@@ -193,6 +193,7 @@ end
 
 local function Sold(r, when)
     Finish(r, "sold", when)
+    if _G.StashwiseAPI and _G.StashwiseAPI._Sold then _G.StashwiseAPI._Sold(r) end
     local key = VKey(r.id, r.name)
     local e = ns.db.vendorList[key]
     if e and e.auto then

@@ -5,7 +5,7 @@ local _, ns = ...
 
 local API = {}
 _G.StashwiseAPI = API
-API.VERSION = 3
+API.VERSION = 4
 
 -- Which character is the guild bank (picked on the Settings tab). Returns the saved key or nil.
 function API.GuildBankKey()
@@ -64,6 +64,33 @@ function API.OnVendorList(itemID, name)
     if not ns.db or not itemID then return nil end
     local e = ns:OnVendorList(itemID, name)
     return e and { id = e.id, name = e.name, tries = e.tries, each = e.each } or nil
+end
+
+-- What sold at the auction house, on all your characters, newest first. Pass an item id for one item, or nil for everything,
+-- and how many to give back (50 if you don't say). Each: { id, name, n, each (copper for one), got (what reached your mailbox), at, char }.
+-- Version 4. Worthwhile uses it to know what things really sell for.
+function API.Sales(itemID, most)
+    if not ns.db or not ns.Auctions then return {} end
+    local out = {}
+    for _, e in ipairs((ns:Auctions("sold"))) do
+        local r = e.r
+        if (not itemID or r.id == itemID) and (r.real or r.price) then
+            local c, n = ns.db.chars[e.key] or {}, math.max(1, r.n or 1)
+            out[#out + 1] = { id = r.id, name = r.name, n = n, each = math.floor((r.real or r.price) / n), got = r.got, at = r.done, char = c.name or e.key }
+            if #out >= (most or 50) then break end
+        end
+    end
+    return out
+end
+-- fn(sale) the moment something sells.
+local buyers = {}
+function API.OnSold(fn) if type(fn) == "function" then buyers[#buyers + 1] = fn end end
+function API._Sold(r)
+    if not r.id then return end
+    local n = math.max(1, r.n or 1)
+    for _, fn in ipairs(buyers) do
+        ns.Try("api", fn, { id = r.id, name = r.name, n = n, each = (r.real or r.price) and math.floor((r.real or r.price) / n) or nil, got = r.got, at = r.done })
+    end
 end
 
 function API.OpenSettings() if ns.OpenTab then ns.OpenTab("settings") end end
