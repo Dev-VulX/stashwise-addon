@@ -47,7 +47,7 @@ Nothing to set up. The Stashwise tab sits on the BetterBags backpack, and **Bank
 
 ## Opening it
 
-Click the **Stashwise** tab on top of your backpack, the minimap button (right-click it for settings), or the AddOns button by the minimap. You can also set a key in Key Bindings > AddOns > Stashwise.
+Click the **Stashwise** tab on top of your backpack, the minimap button (right-click it for settings), or the AddOns button by the minimap. You can also set a key in Options > Keybindings > Stashwise.
 
 ## If something looks wrong
 

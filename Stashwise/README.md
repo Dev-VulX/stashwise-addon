@@ -40,7 +40,7 @@ Log in once and open the bank once. The game only lets add-ons read a bank while
 
 ## Opening it
 
-Click the **Stashwise** tab on top of your backpack, the minimap button (right-click it for settings), or the AddOns button by the minimap. You can also set a key in Key Bindings > AddOns > Stashwise.
+Click the **Stashwise** tab on top of your backpack, the minimap button (right-click it for settings), or the AddOns button by the minimap. You can also set a key in Options > Keybindings > Stashwise.
 
 ## If something looks wrong
 

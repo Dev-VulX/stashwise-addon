@@ -1084,7 +1084,7 @@ builders.settings = function(page)
     bankHint:SetPoint("TOPLEFT", bankLbl, "BOTTOMLEFT", 0, -8)
     bankHint:SetJustifyH("LEFT")
     local hint = UI.Text(page, "GameFontDisableSmall",
-        "Open Stashwise from the tab on your backpack, the minimap button, the AddOns button by the minimap,\nor a key you set in Key Bindings > AddOns > Stashwise.")
+        "Open Stashwise from the tab on your backpack, the minimap button, the AddOns button by the minimap,\nor a key you set in Options > Keybindings > Stashwise.")
     hint:SetPoint("BOTTOMLEFT", 10, 8)
     function page:Refresh()
         for _, cb in ipairs(checks) do cb:Refresh() end
