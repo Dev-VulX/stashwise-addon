@@ -192,8 +192,9 @@ local function Unsold(r, when)
 end
 
 local function Sold(r, when)
+    local first = r.st ~= "sold"     -- the notice and the mail both end up here
     Finish(r, "sold", when)
-    if _G.StashwiseAPI and _G.StashwiseAPI._Sold then _G.StashwiseAPI._Sold(r) end
+    if first and _G.StashwiseAPI and _G.StashwiseAPI._Sold then _G.StashwiseAPI._Sold(r) end
     local key = VKey(r.id, r.name)
     local e = ns.db.vendorList[key]
     if e and e.auto then
