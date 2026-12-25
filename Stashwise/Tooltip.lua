@@ -2,7 +2,7 @@
 local _, ns = ...
 
 local function AddLines(tooltip, itemID)
-    if not ns.db or not ns.db.settings.tooltip or not itemID then return end
+    if not ns.db or not ns.db.settings.tooltip or not itemID or ns:IsEveryday(itemID) then return end
     local holders = ns:Holders(itemID, true)
     if #holders == 0 then return end
     local me = ns.db.chars[ns.meKey or ""]

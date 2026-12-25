@@ -376,6 +376,17 @@ function ns:Holders(itemID, includeEquipped, planning)
     return out
 end
 
+-- 0.6.1: things nearly every character carries. Left off tooltips and the Items tab, so they don't get in the way.
+-- They're still counted: quests, crafting and the bank work as before.
+ns.EVERYDAY = {
+    [6948] = "Hearthstone",
+    [2901] = "Mining Pick", [7005] = "Skinning Knife", [5956] = "Blacksmith Hammer",
+    [6256] = "Fishing Pole", [6219] = "Arclight Spanner", [4471] = "Flint and Tinder",
+}
+function ns:IsEveryday(itemID)
+    return self.db.settings.skipEveryday ~= false and ns.EVERYDAY[itemID] ~= nil and not self.db.protected[itemID]
+end
+
 function ns:HolderText(h)
     local parts = {}
     for _, p in ipairs(ns.PLACES) do

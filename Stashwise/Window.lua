@@ -124,7 +124,7 @@ builders.items = function(page)
                     end
                 end
             end
-            if count > 0 then
+            if count > 0 and not (s == "" and ns:IsEveryday(id)) then
                 local name = ns:ItemName(id)
                 if s == "" or name:lower():find(s, 1, true) then
                     table.sort(holders, function(a, b) return a.n > b.n end)
@@ -1038,6 +1038,7 @@ builders.settings = function(page)
     local checks = {}
     local defs = {
         { "tooltip", "Counts on item tooltips", "Hover any item to see how many each character has and where." },
+        { "skipEveryday", "Skip hearthstones and simple tools", "Leaves them off tooltips and the Items tab: Hearthstone, Mining Pick, Skinning Knife, Blacksmith Hammer, Fishing Pole, Arclight Spanner, Flint and Tinder. Searching the Items tab still finds them." },
         { "questPopup", "Pop-up when a quest needs items you already have", "Shown once per quest when you accept it, and at login." },
         { "questOthers", "Pop-up when another character's quest needs something you hold", "Shown at login, once per quest." },
         { "questLogMarks", "Bag mark in the quest log", "A small bag next to quests whose items are stored on your characters." },
@@ -1055,7 +1056,7 @@ builders.settings = function(page)
         local cb = UI.Check(page, d[2], s(d[1]), set(d[1], d[4]), d[3])
         cb:SetPoint("TOPLEFT", 10, y)
         checks[#checks + 1] = cb
-        y = y - 25
+        y = y - 23
     end
     local lbl = UI.Text(page, "GameFontHighlight", "Show upgrades a character can use within")
     lbl:SetPoint("TOPLEFT", 16, y - 6)

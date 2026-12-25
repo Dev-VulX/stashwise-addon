@@ -18,7 +18,7 @@ Log in once and open the bank once. The game only lets add-ons read a bank while
 
 ## What it does
 
-- **Tooltips:** hover any item to see how many each character has and where (bags, bank, mail or worn).
+- **Tooltips:** hover any item to see how many each character has and where (bags, bank, mail or worn). Hearthstones and simple tools (mining picks, skinning knives and the like) are skipped; Settings has the switch.
 - **Quest items:** when you pick up a quest that needs items stored in your own bank or on another character, a pop-up says where they are, so you fetch them instead of farming. Quests with stored items get a small bag mark in the quest log. When you log in on a character holding something another character's quest needs, you're told about that too.
 - **Professions and recipes on every character:** open each profession once on each character and Stashwise remembers what it knows. Recipe scrolls (recipes, patterns, plans, formulas, schematics) on any character say on their tooltip who should learn them: the character with that profession and enough skill who doesn't know it yet, plus who has to wait for more skill. Crafted items say which of your characters can make them.
 - **Recipes tab:** *Recipe scrolls to hand out* lists every scroll sitting on your characters with where it should go ("Send to Fizz"). *Who knows what* lists every recipe your characters know, who knows it, and how many you could make with everyone's materials. Search and filter by profession.

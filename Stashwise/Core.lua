@@ -214,6 +214,7 @@ end
 local DEFAULTS = {
     tooltip = true,          -- counts on item tooltips
     tooltipThisRealm = true, -- only characters on this realm in tooltips
+    skipEveryday = true,     -- leave hearthstones and simple tools off tooltips and the Items tab
     questPopup = true,       -- pop-up when a quest needs something an alt holds
     questOthers = true,      -- pop-up when you hold something another toon's quest needs
     questLogMarks = true,    -- small bag mark in the quest log
