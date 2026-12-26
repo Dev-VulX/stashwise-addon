@@ -1045,6 +1045,7 @@ builders.settings = function(page)
         { "craftPanel", "Panel beside the profession window", "Counts with everyone's materials, what's missing, and profit." },
         { "recipeTips", "Recipe tips on tooltips", "Recipe scrolls say which of your characters should learn them; crafted items say who can make them." },
         { "junkGuard", "Warn at vendors about grey items you're keeping", "Sell All Junk sells every grey item; this warns you first. With BetterBags, its Auto Sell also skips anything you're keeping." },
+        { "keepNeeded", "Keep Darkmoon Faire and reputation items", "Leaves what the Darkmoon Faire takes, and what a reputation you're working on takes, off your vendor list. With BetterBags, its Auto Sell and Destroy skip them too. Needs the Last Watch add-on, 1.30 or newer." },
         { "auctionTips", "Auctions on item tooltips", "What you have listed and for how much, how the last one went, and if it's on your vendor list." },
         { "vendorRemind", "Name vendor list items at vendors", "Under the vendor window, lists what's in your bags from your vendor list. It never sells anything itself." },
         { "upgradeWhites", "Include white (common) gear in upgrades", "Useful at low levels; noisy later." },
@@ -1056,7 +1057,7 @@ builders.settings = function(page)
         local cb = UI.Check(page, d[2], s(d[1]), set(d[1], d[4]), d[3])
         cb:SetPoint("TOPLEFT", 10, y)
         checks[#checks + 1] = cb
-        y = y - 23
+        y = y - 21
     end
     local lbl = UI.Text(page, "GameFontHighlight", "Show upgrades a character can use within")
     lbl:SetPoint("TOPLEFT", 16, y - 6)

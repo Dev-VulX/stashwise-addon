@@ -28,16 +28,54 @@ local function QuestItemSet()
 end
 ns.QuestItemSet = QuestItemSet
 
+-- What the Darkmoon Faire takes, and what a reputation you're working on takes. Last Watch has the list
+-- (LastWatchAPI.Keep), so there is only one to keep right. Returns what it's for, or nil.
+function ns.NeededFor(itemID)
+    if not (itemID and ns.db and ns.db.settings.keepNeeded) then return end
+    local api = rawget(_G, "LastWatchAPI")
+    if type(api) ~= "table" or type(api.Keep) ~= "function" then return end
+    local ok, keep, what = pcall(api.Keep, itemID)
+    if not ok then
+        if not ns.neededErrorLogged then
+            ns.neededErrorLogged = true
+            ns:Error("needed", "Last Watch couldn't say what to keep: %s", tostring(keep))
+        end
+        return
+    end
+    return keep and (type(what) == "string" and what or "Last Watch") or nil
+end
+
+-- For the checkup and the report.
+function ns.NeededStatus()
+    if not ns.db.settings.keepNeeded then return "switched off (Settings tab)" end
+    local api = rawget(_G, "LastWatchAPI")
+    if type(api) ~= "table" or type(api.Keep) ~= "function" then return "needs Last Watch 1.30 or newer" end
+    local n, seen = 0, {}
+    for _, bag in ipairs(ns.BagIDs()) do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            local id = info and info.itemID
+            if id and not seen[id] then
+                seen[id] = true
+                if ns.NeededFor(id) then n = n + 1 end
+            end
+        end
+    end
+    return "connected to Last Watch; keeping " .. n .. ns.Plural(n, " kind of item", " kinds of items") .. " in your bags"
+end
+
 function ns:KeptGreysInBags()
     local out, seen = {}, {}
     if not (C_Container and C_Container.GetContainerItemInfo) then return out end
     local quests = QuestItemSet()
+    local guard = self.db.settings.junkGuard
     for _, bag in ipairs(ns.BagIDs()) do
         local n = C_Container.GetContainerNumSlots(bag) or 0
         for slot = 1, n do
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info and info.itemID and info.quality == 0 and not seen[info.itemID] then
-                local why = (self.db.protected[info.itemID] and "kept") or (quests[info.itemID] and "quest")
+                local why = guard and ((self.db.protected[info.itemID] and "kept") or (quests[info.itemID] and "quest"))
+                    or ns.NeededFor(info.itemID)
                 if why then
                     seen[info.itemID] = true
                     out[#out + 1] = { id = info.itemID, link = info.hyperlink, why = why }
@@ -82,10 +120,10 @@ local function PlaceBar(f, parent, better)
 end
 
 ns:On("MERCHANT_SHOW", "junk", function()
-    if not (ns.db.settings.junkGuard or ns.db.settings.vendorRemind) or not MerchantFrame then return end
+    if not (ns.db.settings.junkGuard or ns.db.settings.keepNeeded or ns.db.settings.vendorRemind) or not MerchantFrame then return end
     C_Timer.After(0.2, function()
         ns.Try("junk", function()
-            local list = ns.db.settings.junkGuard and ns:KeptGreysInBags() or {}
+            local list = ns:KeptGreysInBags()
             local sell = ns.db.settings.vendorRemind and ns:VendorListInBags() or {}
             if #list == 0 and #sell == 0 then
                 if bar then bar:Hide() end
@@ -98,7 +136,7 @@ ns:On("MERCHANT_SHOW", "junk", function()
             local names = {}
             for i, e in ipairs(list) do
                 if i > 4 then names[#names + 1] = "..."; break end
-                names[#names + 1] = (e.link or ns:ItemName(e.id)) .. (e.why == "quest" and " (quest)" or "")
+                names[#names + 1] = (e.link or ns:ItemName(e.id)) .. (e.why ~= "kept" and " (" .. e.why .. ")" or "")
             end
             local lines = {}
             if #list > 0 then

@@ -220,6 +220,7 @@ local DEFAULTS = {
     questLogMarks = true,    -- small bag mark in the quest log
     craftPanel = true,       -- panel beside the profession window
     junkGuard = true,        -- warn at vendors before Sell All Junk sells kept items
+    keepNeeded = true,       -- hold back what Last Watch says the Darkmoon Faire or a reputation takes
     upgradeWhites = false,   -- include common (white) gear in upgrade checks
     upgradeSoonLevels = 3,   -- also show upgrades usable within this many levels
     minimap = true,

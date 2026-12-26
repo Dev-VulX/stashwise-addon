@@ -100,7 +100,10 @@ end
 ---------------------------------------------------------------------------
 local kept, keptAt
 function BB.KeptReason(itemID)
-    if not (itemID and ns.db and ns.db.settings.junkGuard) then return end
+    if not (itemID and ns.db) then return end
+    local what = ns.NeededFor(itemID)
+    if what then return "Stashwise is keeping it for: " .. what .. "." end
+    if not ns.db.settings.junkGuard then return end
     if ns.db.protected[itemID] then return "Stashwise is keeping it." end
     local now = GetTime()
     if not kept or now - keptAt > 2 then kept, keptAt = ns.QuestItemSet(), now end

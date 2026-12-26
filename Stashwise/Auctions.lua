@@ -105,8 +105,8 @@ local function CheckVendor(id, name)
     if after == 0 or not id or db.vendorList[key] then return end
     local tries, each = ns:UnsoldTries(id, name)
     if tries < after then return end
-    if db.protected[id] or ns.QuestItemSet()[id] then
-        ns:Debug("vendorlist", "%s didn't sell %d times, but you're keeping it or a quest needs it.", name, tries)
+    if db.protected[id] or ns.QuestItemSet()[id] or ns.NeededFor(id) then
+        ns:Debug("vendorlist", "%s didn't sell %d times, but you're keeping it, or a quest, the Darkmoon Faire or a reputation needs it.", name, tries)
         return
     end
     if not ns.GetItemInfo(id) then -- not loaded yet: ask for it and look again shortly
@@ -175,7 +175,7 @@ function ns:VendorListInBags()
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info and info.itemID then
                 local name = NameOf(info.itemID, info.hyperlink)
-                if self:OnVendorList(info.itemID, name) and not self.db.protected[info.itemID] then
+                if self:OnVendorList(info.itemID, name) and not self.db.protected[info.itemID] and not ns.NeededFor(info.itemID) then
                     local e = by[name]
                     if not e then e = { id = info.itemID, link = info.hyperlink, n = 0 }; by[name] = e; out[#out + 1] = e end
                     e.n = e.n + (info.stackCount or 1)
